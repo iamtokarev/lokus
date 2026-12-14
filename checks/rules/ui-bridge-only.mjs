@@ -4,8 +4,6 @@ import { walk, read } from '../lib.mjs'
 const banned = [
   [/from\s+['"]@tauri-apps\//, 'imports @tauri-apps'],
   [/import\s*\(\s*['"]@tauri-apps\//, 'imports @tauri-apps'],
-  [/from\s+['"]@supabase\//, 'imports @supabase'],
-  [/from\s+['"]posthog-js/, 'imports posthog-js'],
   [/(^|[^.\w])fetch\s*\(/, 'calls fetch()'],
   [/new\s+WebSocket\s*\(/, 'opens a WebSocket'],
   [/XMLHttpRequest/, 'uses XMLHttpRequest'],

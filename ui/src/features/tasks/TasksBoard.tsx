@@ -1,5 +1,4 @@
 /** @part-of ui.tasks */
-import { track } from "../../bridge/analytics";
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "../../shell/Icon";
@@ -7,7 +6,7 @@ import { useStore } from "../../shell/store";
 import { registerCommands, runCommand, unregisterCommands } from "../../shell/commands";
 import { showContextMenu, type ContextMenuItem } from "../../shell/contextMenu";
 import { app, deleteEntry, getEditor, notify, retainTaskChanges } from "../../shell/workspace";
-import { Face } from "../profile/Profile";
+import { Face } from "./parts";
 import { columnOrder, columnsOf, dueText, editTask, isDone, loadTasks, placeTask, PRIORITIES, recordTask, STATUSES, statusName, type Task, type TaskField } from "./data";
 import { SaveFeedback, SetAssignee, SetDue, SetPriority } from "./TaskProfile";
 
@@ -37,24 +36,10 @@ export function Priority({ level }: { level: string }) {
   );
 }
 
-/** What a task carries besides its title: who it is for, how it is labelled, whose it is, when it is due. */
-function Facts({ task, onOpenCustomer, children }: { task: Task; onOpenCustomer?(name: string): void; children?: ReactNode }) {
+/** What a task carries besides its title: how it is labelled, whose it is, when it is due. */
+function Facts({ task, children }: { task: Task; children?: ReactNode }) {
   return (
     <span className="task-facts">
-      {task.customer && (
-        <span
-          className="task-chip"
-          data-open
-          title={`Open ${task.customer}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenCustomer?.(task.customer);
-          }}
-        >
-          {task.customer}
-        </span>
-      )}
       {task.labels.map((label) => (
         <span key={label} title={label} className={`task-chip label${label.includes("churn") ? " risk" : ""}`}>
           {label}
@@ -73,7 +58,6 @@ export default function TasksBoard({ version, onOpen }: Props) {
   const board = useStore(app, (s) => s.active);
   const root = useStore(app, (s) => s.vault?.root);
   const order = useStore(app, (s) => s.properties.order);
-  const readOnly = useStore(app, (s) => s.sync.role === "viewer");
   const saved = useStore(app, (s) => (board ? s.saves[board] ?? "saved" : "saved"));
   const busy = useRef(new Set<string>());
   /** Dropped cards are written one drop after another; `waiting` counts the drops not yet written. */
@@ -122,13 +106,13 @@ export default function TasksBoard({ version, onOpen }: Props) {
   latest.current = all;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return all.filter((t) => writes[t.path]?.intent || !q || [t.key, t.title, t.customer, t.assignee, ...t.labels].some((v) => v.toLowerCase().includes(q)));
+    return all.filter((t) => writes[t.path]?.intent || !q || [t.key, t.title, t.assignee, ...t.labels].some((v) => v.toLowerCase().includes(q)));
   }, [all, query, writes]);
   const statuses = columnsOf(all, columnOrder(order));
   const columns = statuses.filter((c) => showDone || c !== "done" || shown.some((task) => task.status === c && writes[task.path]?.intent));
 
   const change = async (task: Task, field: TaskField, value: string | null) => {
-    if (readOnly || busy.current.has(task.path) || task[field] === (value ?? "")) return;
+    if (busy.current.has(task.path) || task[field] === (value ?? "")) return;
     const held = writesRef.current[task.path]?.intent;
     if (held && (held.field !== field || held.value !== value)) return;
     busy.current.add(task.path);
@@ -147,7 +131,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
   };
   /** Drop a card in `status`, above the `at`-th of the cards shown there (or after the last). */
   const place = async (dropped: Task, status: string, at: number) => {
-    if (readOnly || writesRef.current[dropped.path]?.intent) return;
+    if (writesRef.current[dropped.path]?.intent) return;
     // The cards as they now stand, drops still being written included.
     const now = latest.current;
     const task = now.find((t) => t.path === dropped.path) ?? dropped;
@@ -157,7 +141,6 @@ export default function TasksBoard({ version, onOpen }: Props) {
     const before = (seen[at] && rest.find((t) => t.path === seen[at].path)) ?? null;
     const to = before ? rest.indexOf(before) : rest.length;
     if ((task.status || "todo") === status && column.indexOf(task) === to) return;
-    track("action", { feature: "tasks", action: "placed", in: status });
     // Show it where it was dropped at once; a drop made before this one is written is worked
     // out from where the cards now stand. Its number comes with the next read of the notes.
     // A drop into another column writes that column's name, so the next drop of this card
@@ -185,17 +168,14 @@ export default function TasksBoard({ version, onOpen }: Props) {
     setWrites((now) => { const next = { ...now }; delete next[path]; return next; });
   };
   const add = async (status: string, title: string) => {
-    if (readOnly) return;
-    track("action", { feature: "tasks", action: "created", in: status });
     setAdding(null);
     if (!title.trim()) return;
     await recordTask({ title: title.trim(), status }).catch((e) => notify(e instanceof Error ? e.message : "The task could not be created."));
     setTick((t) => t + 1);
   };
-  const openCustomer = (name: string) => onOpen(`customers/${name}.md`);
 
   const remove = async (task: Task) => {
-    if (readOnly || app.get().vault?.root !== task.root || busy.current.has(task.path) || writesRef.current[task.path]?.intent) return;
+    if (app.get().vault?.root !== task.root || busy.current.has(task.path) || writesRef.current[task.path]?.intent) return;
     busy.current.add(task.path);
     setWrites((now) => ({ ...now, [task.path]: { message: "Moving to trash…" } }));
     try {
@@ -206,12 +186,12 @@ export default function TasksBoard({ version, onOpen }: Props) {
     } finally { busy.current.delete(task.path); }
   };
   const writeColumn = async (from: string | null, value: string | null) => {
-    if (readOnly || !board || !root) return;
+    if (!board || !root) return;
     const status = value === null ? null : value.trim().replace(/\s+/g, " ").toLowerCase();
     if (value !== null && (!status || [...status].length > 30 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value))) return notify("Use a column name of 1–30 characters on one line.");
     try {
       const latest = await loadTasks();
-      if (app.get().active !== board || app.get().vault?.root !== root || app.get().view !== "note" || app.get().properties.view !== "tasks" || app.get().sync.role === "viewer") return;
+      if (app.get().active !== board || app.get().vault?.root !== root || app.get().view !== "note" || app.get().properties.view !== "tasks") return;
       // One-per-line column lists are not read here; refuse rather than rewrite and drop them.
       const text = getEditor()?.text ?? "";
       if (/^order:[ \t]*\n[ \t]+-/m.test(text.startsWith("---") ? text.slice(0, Math.max(0, text.indexOf("\n---", 3))) : "")) return notify("This board lists its columns one per line. Write them as order: [a, b] to change columns here.");
@@ -226,9 +206,9 @@ export default function TasksBoard({ version, onOpen }: Props) {
     } catch { notify("Columns could not be changed. Try again."); }
   };
   /** What a card says while a change to it is on its way, or when it did not go through. */
-  // Priority, assignee and due date are changed on the card or the row itself; a viewer only reads them.
+  // Priority, assignee and due date are changed on the card or the row itself.
   // They stay enabled while one is being saved (a second change then is ignored), so the keyboard keeps its place.
-  const still = () => readOnly || Boolean(loadError);
+  const still = () => Boolean(loadError);
   const priority = (task: Task) => <SetPriority value={task.priority} disabled={still()} onChange={(v) => void change(task, "priority", v)} />;
   const who = (task: Task) => <SetAssignee value={task.assignee} disabled={still()} onChange={(v) => void change(task, "assignee", v)} />;
   const due = (task: Task) => <SetDue value={task.due} late={Boolean(dueText(task.due)?.late) && !isDone(task)} disabled={still()} onChange={(v) => void change(task, "due", v)} />;
@@ -236,7 +216,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
     <span role="status" className={`task-card-status ${writes[task.path].error ? "task-error" : "task-save"}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       {writes[task.path].intent && <span>{writes[task.path].intent!.field}: {writes[task.path].intent!.value || "None"}{writes[task.path].error ? " — not saved. " : " — "}</span>}
       {writes[task.path].error ?? writes[task.path].message ?? "Saving…"}
-      {writes[task.path].retry && <button className="link" disabled={readOnly || busy.current.has(task.path)} onClick={() => void runCommand("tasks.retry", { path: task.path, board, root })}>Retry</button>}
+      {writes[task.path].retry && <button className="link" disabled={busy.current.has(task.path)} onClick={() => void runCommand("tasks.retry", { path: task.path, board, root })}>Retry</button>}
       {writes[task.path].error && writes[task.path].intent && <button className="link" onClick={() => void runCommand("tasks.cancel", { path: task.path, board, root })}>Cancel change</button>}
     </span>
   );
@@ -253,11 +233,11 @@ export default function TasksBoard({ version, onOpen }: Props) {
   useEffect(() => {
     const ids = Object.keys(actions.current);
     registerCommands(ids.map((id) => ({ id, title: id.replaceAll(".", " "), hidden: true, run: (args) => {
-      if (app.get().view === "note" && app.get().properties.view === "tasks" && (id === "tasks.cancel" || app.get().sync.role !== "viewer") && (!args.board || args.board === app.get().active) && (!args.root || args.root === app.get().vault?.root)) return actions.current[id]?.(args);
+      if (app.get().view === "note" && app.get().properties.view === "tasks" && (!args.board || args.board === app.get().active) && (!args.root || args.root === app.get().vault?.root)) return actions.current[id]?.(args);
     } })));
     return () => { dismissMenu.current?.(); unregisterCommands(ids); };
   }, []);
-  useEffect(() => { dismissMenu.current?.(); }, [tasks, order, board, readOnly]);
+  useEffect(() => { dismissMenu.current?.(); }, [tasks, order, board]);
 
   const menu = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, task?: Task, status?: string) => {
     if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
@@ -283,7 +263,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
       { id: "tasks.column.add", label: "Add column" },
     ];
     dismissMenu.current = showContextMenu("clientX" in event ? { x: event.clientX, y: event.clientY } : { x: box.left, y: box.bottom }, task ? `Task ${task.key}` : `Column ${statusName(status ?? "")}`, items, {
-      valid: () => element.isConnected && app.get().view === "note" && app.get().properties.view === "tasks" && app.get().active === board && app.get().vault?.root === snapshot.vault?.root && app.get().version === snapshot.version && app.get().sync.role !== "viewer" && (!task || !busy.current.has(task.path)),
+      valid: () => element.isConnected && app.get().view === "note" && app.get().properties.view === "tasks" && app.get().active === board && app.get().vault?.root === snapshot.vault?.root && app.get().version === snapshot.version && (!task || !busy.current.has(task.path)),
       subscribe: (check) => {
         element.classList.add("task-context-target");
         const stop = app.subscribe(check);
@@ -302,7 +282,6 @@ export default function TasksBoard({ version, onOpen }: Props) {
     return { over: column.dataset.status ?? null, at: cards.filter((el) => { const box = el.getBoundingClientRect(); return box.top + box.height / 2 < y; }).length };
   };
   const start = (e: PointerEvent, task: Task) => {
-    // A viewer cannot move a card, and still opens it with a click.
     if (e.button !== 0 || busy.current.has(task.path) || writesRef.current[task.path]?.intent || (e.target as HTMLElement).closest("button, input, select, label, .task-chip[data-open]")) return;
     const from = { x: e.clientX, y: e.clientY };
     // Where on the card it was picked up, so the card stays under the pointer the same way.
@@ -312,7 +291,6 @@ export default function TasksBoard({ version, onOpen }: Props) {
     const onMove = (ev: globalThis.PointerEvent) => {
       if (!moved && Math.abs(ev.clientX - from.x) + Math.abs(ev.clientY - from.y) < 5) return;
       moved = true;
-      if (readOnly) return;
       setDrag({ path: task.path, ...spotAt(ev.clientX, ev.clientY, task.path), x: ev.clientX - grip.x, y: ev.clientY - grip.y, width: box.width });
     };
     const stop = (ev: globalThis.PointerEvent) => {
@@ -320,7 +298,6 @@ export default function TasksBoard({ version, onOpen }: Props) {
       window.removeEventListener("pointerup", stop);
       setDrag(null);
       if (!moved) return onOpen(task.path);
-      if (readOnly) return;
       const spot = spotAt(ev.clientX, ev.clientY, task.path);
       if (spot.over !== null) void place(task, spot.over, spot.at);
     };
@@ -346,7 +323,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
   if (tasks === null) return <p role="status">{loadError || "Loading tasks…"}{loadError && <button className="link" onClick={() => setTick((t) => t + 1)}>Retry</button>}</p>;
   return (
     <div className="tasks">
-      <header className="custs-head">
+      <header className="tasks-head">
         <h1>Tasks</h1>
         <div className="segmented">
           <button className={mode === "board" ? "active" : ""} onClick={() => (setMode("board"), localStorage.setItem("lokus.tasks.mode", "board"))}>
@@ -359,12 +336,12 @@ export default function TasksBoard({ version, onOpen }: Props) {
         <button className="link" onClick={() => setShowDone((s) => !s)}>
           {showDone ? "Hide done" : "Show done"}
         </button>
-        <label className="custs-search">
+        <label className="tasks-search">
           <Icon name="search" size={14} />
           <input placeholder="Find a task" value={query} spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <button className="link" disabled={readOnly} onClick={() => setColumnEdit({ from: null, value: "" })}>Add column</button>
-        <button className="custs-new" disabled={readOnly} onClick={() => setAdding("todo")}>
+        <button className="link" onClick={() => setColumnEdit({ from: null, value: "" })}>Add column</button>
+        <button className="tasks-new" onClick={() => setAdding("todo")}>
           <Icon name="plus" size={14} />
           New task
         </button>
@@ -387,13 +364,13 @@ export default function TasksBoard({ version, onOpen }: Props) {
                   <span className={`task-dot ${status}`} />
                   {statusName(status)}
                   <span>{cards.length}</span>
-                  <button disabled={readOnly} title={`Add a task to ${statusName(status)}`} onClick={() => setAdding(status)}>
+                  <button title={`Add a task to ${statusName(status)}`} onClick={() => setAdding(status)}>
                     <Icon name="plus" size={13} />
                   </button>
                 </h2>
                 {!STATUSES.includes(status) && <div className="task-column-actions">
-                  <button className="link" disabled={readOnly || all.some((t) => t.status === status)} title="Only empty custom columns can be renamed" onClick={() => setColumnEdit({ from: status, value: status })}>Rename</button>
-                  <button className="link" disabled={readOnly || all.some((t) => t.status === status)} title="Move all tasks out before removing this column" onClick={() => void writeColumn(status, null)}>Remove</button>
+                  <button className="link" disabled={all.some((t) => t.status === status)} title="Only empty custom columns can be renamed" onClick={() => setColumnEdit({ from: status, value: status })}>Rename</button>
+                  <button className="link" disabled={all.some((t) => t.status === status)} title="Move all tasks out before removing this column" onClick={() => void writeColumn(status, null)}>Remove</button>
                 </div>}
                 {newCard(status)}
                 {cards.map((task, i) => (
@@ -403,7 +380,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
                       <span className="task-key">{task.key}</span>
                     </div>
                     <span className="task-title">{task.title}</span>
-                    <Facts task={task} onOpenCustomer={openCustomer}>{due(task)}{who(task)}</Facts>
+                    <Facts task={task}>{due(task)}{who(task)}</Facts>
                     {feedback(task)}
                   </article>
                 ))}
@@ -439,7 +416,7 @@ export default function TasksBoard({ version, onOpen }: Props) {
                       {priority(task)}
                       <span className="task-key">{task.key}</span>
                       <span className="task-row-title" title={task.title}>{task.title}</span>
-                      <Facts task={task} onOpenCustomer={openCustomer} />
+                      <Facts task={task} />
                       {who(task)}
                       {due(task)}
                       {feedback(task)}
@@ -467,9 +444,9 @@ export default function TasksBoard({ version, onOpen }: Props) {
           ) : null;
         })()}
       {all.length === 0 && (
-        <div className="custs-empty">
+        <div className="tasks-empty">
           <p>No tasks yet</p>
-          <span>Add one here, or ask the assistant to turn what customers are saying into tasks.</span>
+          <span>Add one here, or make a note in the tasks folder with <code>type: task</code>.</span>
         </div>
       )}
     </div>

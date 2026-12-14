@@ -3,10 +3,8 @@ import { fileMenu } from "../../shell/contextMenu";
 import { useEffect, useState } from "react";
 
 import { runCore, vaultFileUrl } from "../../bridge/core";
-import { Icon } from "../../shell/Icon";
 import { useStore } from "../../shell/store";
 import { app } from "../../shell/workspace";
-import { attachToChat } from "../ai/chat";
 import { fileName, fileTag, kindOf, parseTable } from "./files";
 
 /** The most rows of a table drawn at once; a bigger file says how many more it has. */
@@ -92,9 +90,6 @@ export function FileView({ path }: { path: string }) {
         <strong>{fileName(path)}</strong>
         <span className="file-tag">{fileTag(path)}</span>
         <span className="file-space" />
-        <button className="settings-button" onClick={() => attachToChat(path)}>
-          <Icon name="assistant" size={13} /> Ask about this
-        </button>
       </header>
       <div className={`file-body ${kind}`}>
         {kind === "image" && <img src={url} alt={fileName(path)} />}

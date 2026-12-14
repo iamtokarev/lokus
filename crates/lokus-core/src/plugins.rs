@@ -61,9 +61,6 @@ pub struct Contributes {
     /// Entries for the editor's slash menu.
     #[serde(default)]
     pub snippets: Vec<SnippetContribution>,
-    /// Tool servers offered to the AI assistant.
-    #[serde(default)]
-    pub mcp_servers: Vec<McpContribution>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,12 +102,6 @@ pub struct SnippetContribution {
     #[serde(default)]
     pub detail: String,
     pub insert: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpContribution {
-    pub name: String,
-    pub url: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -227,11 +218,6 @@ pub fn parse_manifest(text: &str) -> Result<Manifest> {
     for file in files {
         if inside(file).is_none() {
             return Err(bad(format!("'{file}' is not a path inside the plugin")));
-        }
-    }
-    for server in &manifest.contributes.mcp_servers {
-        if !server.url.starts_with("https://") && !server.url.starts_with("http://") {
-            return Err(bad(format!("tool server '{}' needs a URL", server.name)));
         }
     }
     Ok(manifest)

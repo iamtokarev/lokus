@@ -6,9 +6,6 @@ import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { indentUnit } from "@codemirror/language";
 import { Compartment, EditorState, type Extension, Prec, type TransactionSpec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder, ViewPlugin } from "@codemirror/view";
-import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
-import type { Awareness } from "y-protocols/awareness";
-import { type Text as YText, UndoManager } from "yjs";
 
 import { registerCommands, runCommand } from "../shell/commands";
 import { showContextMenu } from "../shell/contextMenu";
@@ -55,15 +52,6 @@ function readOnlyView(parent: HTMLElement, text: string, hooks: Pick<EditorHooks
       ],
     }),
   });
-}
-
-/**
- * Show some markdown read-only, rendered like a note, with no note open and no editor needed.
- * An assistant's answer is drawn with this. Returns how to remove it.
- */
-export function previewMarkdown(parent: HTMLElement, text: string, hooks: Pick<EditorHooks, "onOpenLink" | "resolveImage">): () => void {
-  const view = readOnlyView(parent, text, hooks);
-  return () => view.destroy();
 }
 
 export class Editor {
@@ -148,12 +136,6 @@ export class Editor {
     return this.view.state;
   }
 
-  /** A state bound to a shared document: edits, undo and cursors go through it. */
-  createSharedState(text: YText, awareness: Awareness, path: string | null = null): EditorState {
-    const undoManager = new UndoManager(text);
-    return this.build(text.toString(), path, [yCollab(text, awareness, { undoManager }), keymap.of(yUndoManagerKeymap)]);
-  }
-
   private build(text: string, path: string | null, editing: Extension[]): EditorState {
     const apply = (spec: (state: EditorState) => TransactionSpec) => (view: EditorView) => {
       view.dispatch(spec(view.state));
@@ -217,11 +199,6 @@ export class Editor {
   /** A read-only preview of some markdown; embeds inside it are not expanded again. */
   private mountEmbed(parent: HTMLElement, text: string): EditorView {
     return readOnlyView(parent, text, this.hooks);
-  }
-
-  /** Show some markdown read-only, rendered like a note. Returns how to remove it. */
-  preview(parent: HTMLElement, text: string): () => void {
-    return previewMarkdown(parent, text, this.hooks);
   }
 
   /** Pasted or dropped files are saved into the vault and linked where they landed. */
@@ -314,12 +291,6 @@ export class Editor {
       throw e;
     }
     return previous;
-  }
-
-  /** A note's state with the text the note has now, for a tab that was behind another while a teammate typed. */
-  caughtUp(state: EditorState, text: string): EditorState {
-    const had = state.doc.toString();
-    return had === text ? state : state.update({ changes: differing(had, text) }).state;
   }
 
   /**

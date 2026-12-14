@@ -23,12 +23,6 @@ export function toCoreError(raw: unknown): CoreError {
 export interface VaultInfo {
   name: string;
   root: string;
-  /** Whether the folder belongs to a team (told by the workspace list). */
-  team?: boolean;
-  /** Which team workspace on the relay, and what that team was last heard to be called. */
-  workspace?: string | null;
-  server?: string | null;
-  teamName?: string | null;
 }
 
 let windowRoot: string | undefined;
@@ -90,31 +84,6 @@ export function onVaultChanged(handler: (paths: string[]) => void): () => void {
 /** Every workspace on this computer: the folders this person has opened in Lokus. */
 export function listVaults(): Promise<VaultInfo[]> {
   return invoke<VaultInfo[]>("vault_list");
-}
-
-/** Make a folder and put it on the workspace list, without opening it. */
-export function makeVault(root: string): Promise<void> {
-  return invoke("vault_make", { root });
-}
-
-/**
- * What of the person's own a folder holds: how many files (`more` when there are more than were
- * counted), a `mark` that is the same when asked again only if it still holds the same things,
- * and the file's place in the folder when there is exactly one.
- */
-export interface Own {
-  count: number;
-  more: boolean;
-  mark: string;
-  only?: string | null;
-}
-
-/**
- * What joining a team in a folder would give the team: every file in it that is not hidden,
- * notes or not, less the customers and tasks pages the app makes, untouched. Decided in Rust, the same for every way of joining.
- */
-export function ownFiles(root: string): Promise<Own> {
-  return invoke<Own>("vault_own", { root });
 }
 
 /** Take a workspace off the list. Its folder stays where it is. */
@@ -195,7 +164,6 @@ export interface PluginManifest {
     views: { id: string; title: string; page: string }[];
     settings: { key: string; title: string; type: "text" | "number" | "toggle" | "select"; default: unknown; options?: string[] }[];
     snippets: { label: string; detail: string; insert: string }[];
-    mcpServers: { name: string; url: string }[];
   };
 }
 
@@ -225,16 +193,26 @@ export async function newWindow(): Promise<void> {
 /** Whether this is the first window, the one the app opened with. */
 export const isMainWindow = () => getCurrentWindow().label === "main";
 
-/**
- * Where notes go when someone does not pick a folder: Documents, Lokus. With a `name`, a folder
- * of that name in Documents instead, which is where a team's workspace is put. Asked without
- * opening it, `free` says whether it is not there yet or holds nothing of the person's own.
- */
-export async function defaultVault(open: boolean, name?: string): Promise<VaultInfo & { free?: boolean }> {
+/** Where notes go when someone does not pick a folder: Documents, Lokus; with a `name`, a folder of that name in Documents. */
+export async function defaultVault(open: boolean, name?: string): Promise<VaultInfo> {
   try {
-    const found = await invoke<{ root: string; name?: string; free?: boolean }>("vault_default", { open, name: name ?? null });
-    return { name: found.name ?? name ?? "Lokus", root: found.root, free: found.free };
+    const found = await invoke<{ root: string; name?: string }>("vault_default", { open, name: name ?? null });
+    return { name: found.name ?? name ?? "Lokus", root: found.root };
   } catch (raw) {
     throw toCoreError(raw);
   }
+}
+
+/** Which version this is and what it runs on. */
+export function aboutApp(): Promise<{ version: string; platform: string; arch: string }> {
+  return invoke("app_about");
+}
+
+/** Open a web page in the person's own browser. */
+export function openWeb(url: string): void {
+  void invoke("open_web", { url });
+}
+
+export function quitApp(): void {
+  void invoke("app_quit");
 }

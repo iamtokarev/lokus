@@ -31,8 +31,7 @@ plugin's files, install it again and run "Plugins: reload" from the command pale
     "commands": [{ "id": "word-count.count", "title": "Word Count: count this note", "keys": "Mod-Shift-c" }],
     "views": [{ "id": "stats", "title": "Word Count", "page": "panel.html" }],
     "settings": [{ "key": "unit", "title": "Count", "type": "select", "options": ["words", "characters"], "default": "words" }],
-    "snippets": [{ "label": "Callout", "detail": "> [!note]", "insert": "> [!note] §" }],
-    "mcpServers": [{ "name": "search", "url": "https://example.com/mcp" }]
+    "snippets": [{ "label": "Callout", "detail": "> [!note]", "insert": "> [!note] §" }]
   },
   "activation": ["onStartup"]
 }
@@ -89,5 +88,5 @@ Pages cannot contain inline scripts; put code in files. Styles may be inline.
 ## What a plugin cannot do
 
 Read or write files directly, reach the app's window or storage, call a network host it did not
-declare, manage other plugins, switch vaults, or touch sync and the assistant's keys.
+declare, manage other plugins, or switch vaults.
 `checks/flows/plugins.sh` installs a plugin that tries all of these and confirms each is refused.

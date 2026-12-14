@@ -9,15 +9,7 @@ shipped inside the app as files, rather than compiled in, are these:
 | Inter (the interface typeface) | The Inter Project Authors | SIL Open Font License 1.1 |
 | JetBrains Mono (the code typeface) | JetBrains | SIL Open Font License 1.1 |
 | Lucide icons | Lucide Contributors | ISC |
-| Service marks from Simple Icons | Simple Icons Collaborators | CC0 1.0 for the collection |
-| Tauri, ProseMirror, Yjs/yrs, React | their authors | MIT or Apache-2.0 |
-
-## Names and logos
-
-The names and logos of other products shown in Lokus (Slack, Linear, Notion, Granola, Stripe and
-the rest) belong to their owners. They appear only to say which service a connection is for.
-Lokus is not affiliated with, endorsed by or sponsored by any of them. An owner who wants a
-mark removed or changed can open an issue and it will be.
+| Tauri, CodeMirror, React | their authors | MIT or Apache-2.0 |
 
 ## Lokus's own name
 

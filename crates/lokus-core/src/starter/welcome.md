@@ -19,10 +19,6 @@ Lokus keeps your notes as **plain Markdown files** in this folder. Nothing is lo
 
 The icon and cover above live in the first lines of this file. Hover over the title to change them.
 
-## Working with others
+## Tasks
 
-*Sync with a team* in the sidebar connects this folder to a workspace. Everyone edits the same notes live, and edits made offline are merged when you are back.
-
-## The assistant
-
-Add your own API key in Settings, then press the Assistant shortcut and ask about your notes. It can search and read everything here, and it asks before changing anything.
+Open the task board from the start page or the command list. Each task is a note with a number, a status, a priority and an owner.

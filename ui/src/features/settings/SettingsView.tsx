@@ -1,121 +1,15 @@
 /** @part-of ui.settings */
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { type AiConfig, type AiSettings, aiSettings, chatgptLogin, chatgptLogout, onAiSettings, changeAiConfig, setAiSecret } from "../../bridge/ai";
-import { analyticsEnabled, chatSharingEnabled, setAnalyticsEnabled, setChatSharing, track } from "../../bridge/analytics";
 import { type InstalledPlugin, pickFolder, type PluginManifest, runCore } from "../../bridge/core";
 import { Icon, type IconName } from "../../shell/Icon";
 import { noteFont, type Preferences, preferences, setPreference } from "../../shell/preferences";
 import { useStore } from "../../shell/store";
 import { app, applyLayout, notify } from "../../shell/workspace";
 import { loadPlugins, pluginSettings, setPluginSetting } from "../plugins/host";
-import { Connections } from "../connections/Connections";
-import { WatchSettings } from "../noticed/NoticedList";
-import { ProfileSettings } from "../profile/Profile";
-import { UpdateSettings } from "../updates/UpdateCard";
-import { TeamSettings } from "../teams/TeamSettings";
 import { Choice, Row, Section, Toggle } from "./parts";
 
-const PROVIDERS = { anthropic: "Claude", openai: "OpenAI-compatible", chatgpt: "ChatGPT plan" } as const;
-
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function Assistant() {
-  const [settings, setSettings] = useState<AiSettings | null>(null);
-  const [key, setKey] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
-  const [unchecked, setUnchecked] = useState(false);
-
-  const reload = useCallback(() => aiSettings().then(setSettings, (e) => setNote(message(e))), []);
-  // The form shows what is saved, also after another window or the assistant panel changed it.
-  // Its own saves are already on screen, so they do not read it back over what is being typed.
-  const saving = useRef(0);
-  useEffect(() => {
-    void reload();
-    return onAiSettings(() => saving.current === 0 && void reload());
-  }, [reload]);
-  if (!settings) return <p className="settings-hint">{note ?? "Loading…"}</p>;
-
-  const { config } = settings;
-  const hasKey = settings.keys[config.provider];
-  const save = async (patch: Partial<AiConfig>) => {
-    setNote(null);
-    setSettings({ ...settings, config: { ...config, ...patch } });
-    saving.current += 1;
-    // Only what was changed here is sent, with the provider and address this form was showing:
-    // the rest of the form may be older than what is saved. A refused change shows what is saved.
-    await changeAiConfig(patch, "", config)
-      .then(() => patch.provider && reload())
-      .catch((e) => (setNote(message(e)), reload()))
-      .finally(() => (saving.current -= 1));
-  };
-  const saveKey = async (value: string) => {
-    setNote(null);
-    setUnchecked(false);
-    await setAiSecret("provider", config.provider, value, "", { address: config.base_url }).then(
-      (kept) => {
-        setKey("");
-        setUnchecked(!kept.checked);
-      },
-      (e) => setNote(message(e)),
-    );
-    await reload();
-  };
-  const signInChatGpt = async () => {
-    setNote(null);
-    setSigningIn(true);
-    await chatgptLogin().catch((e) => setNote(message(e)));
-    setSigningIn(false);
-    await reload();
-  };
-  return (
-    <Section title="Assistant" hint="Your key stays in this computer’s keychain.">
-      <Row label="Provider">
-        {/* A ChatGPT plan and an OpenAI key name their models alike, so the model stays across that switch.
-            The address was typed for one provider: it is dropped, so another's key is never sent there. */}
-        <Choice value={config.provider} options={PROVIDERS} onChange={(provider) => provider !== config.provider && void save({ provider })} />
-      </Row>
-      {config.provider === "chatgpt" ? (
-        <Row label="ChatGPT account" hint={hasKey ? "Signed in with your ChatGPT plan." : "Uses your own ChatGPT Plus or Pro plan."}>
-          {hasKey ? (
-            <button className="settings-button" onClick={() => void chatgptLogout().then(reload)}>
-              Sign out
-            </button>
-          ) : (
-            <button className="settings-button" disabled={signingIn} onClick={() => void signInChatGpt()}>
-              {signingIn ? "Finish in your browser…" : "Sign in with ChatGPT"}
-            </button>
-          )}
-        </Row>
-      ) : (
-      <Row label="API key" hint={hasKey ? "A key is saved; paste a new one to replace it." : "No key yet."}>
-          <input type="password" value={key} placeholder={hasKey ? "••••••••••••" : "Paste your key"} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
-          <button className="settings-button" disabled={!key.trim()} onClick={() => void saveKey(key)}>
-            Save
-          </button>
-          {hasKey && (
-            <button className="link danger" onClick={() => void saveKey("")}>
-              Remove
-            </button>
-          )}
-        </Row>
-      )}
-      {config.provider === "openai" && (
-        <Row label="Address" hint="Only for a compatible service other than OpenAI.">
-          <input value={config.base_url} placeholder="https://api.openai.com/v1" onChange={(e) => void save({ base_url: e.target.value })} />
-        </Row>
-      )}
-      <Row label="Change notes without asking" hint="Off: every change waits for you to allow it.">
-        <Toggle on={config.auto_approve} onChange={(auto_approve) => void save({ auto_approve })} label="Change notes without asking" />
-      </Row>
-
-      {note && <p className="settings-hint error">{note}</p>}
-      {unchecked && !note && <p className="settings-hint">Key saved. This service has no list of models, so it could not be checked.</p>}
-      <WatchSettings />
-    </Section>
-  );
-}
 
 function permission(p: string): string {
   if (p === "vault:read") return "Read your notes";
@@ -196,11 +90,11 @@ function Plugins() {
 const THEMES: Record<Preferences["theme"], string> = { system: "System", light: "Light", dark: "Dark" };
 const DENSITIES: Record<Preferences["density"], string> = { roomy: "Roomy", regular: "Regular", compact: "Compact" };
 const DETAILS: Record<Preferences["detail"], string> = { essentials: "Essentials", balanced: "Balanced", everything: "Everything" };
-const LAYOUTS: Record<Preferences["layout"], string> = { focused: "Just the page", standard: "Page and sidebar", everything: "With the assistant" };
+const LAYOUTS: Record<Preferences["layout"], string> = { focused: "Just the page", standard: "Page and sidebar" };
 const DETAIL_HINT: Record<Preferences["detail"], string> = {
-  essentials: "Only what you need to act: names, who it belongs to, what is at risk.",
-  balanced: "The useful extras too: who a task is for, when it is due, why a customer needs you.",
-  everything: "All of it: task numbers, every label, where each message came from.",
+  essentials: "Only what you need to act: names, status, what is late.",
+  balanced: "The useful extras too: whose a task is and when it is due.",
+  everything: "All of it: task numbers and every label.",
 };
 const FONTS: Record<Preferences["editorFont"], string> = { sans: "Sans", serif: "Serif", mono: "Mono", custom: "Custom" };
 const WIDTHS: Record<Preferences["pageWidth"], string> = { narrow: "Narrow", regular: "Regular", wide: "Wide", full: "Full" };
@@ -265,7 +159,7 @@ function Appearance() {
       <Row label="Detail" hint={DETAIL_HINT[detail]}>
         <Choice value={detail} options={DETAILS} onChange={(v) => setPreference("detail", v)} />
       </Row>
-      <Row label="When Lokus opens, show" hint="The sidebar and the assistant can always be opened and closed by hand.">
+      <Row label="When Lokus opens, show" hint="The sidebar can always be opened and closed by hand.">
         <Choice
           value={layout}
           options={LAYOUTS}
@@ -279,45 +173,10 @@ function Appearance() {
   );
 }
 
-function Privacy() {
-  const [analytics, setAnalytics] = useState(analyticsEnabled());
-  const [chats, setChats] = useState(chatSharingEnabled());
-  return (
-    <Section title="Privacy">
-      <Row label="Share anonymous usage" hint="Which features are used, errors, and what you answered during setup. Never note names or contents.">
-        <Toggle
-          on={analytics}
-          label="Share anonymous usage"
-          onChange={(on) => {
-            setAnalyticsEnabled(on);
-            setAnalytics(analyticsEnabled());
-          }}
-        />
-      </Row>
-      <Row label="Share assistant conversations" hint="Off: we see only how long a reply took, which model and which tools it used. On: what you ask and what it answers is sent too, and that can include your notes and customers.">
-        <Toggle
-          on={chats && analytics}
-          label="Share assistant conversations"
-          onChange={(on) => {
-            setChatSharing(on);
-            setChats(chatSharingEnabled());
-          }}
-        />
-      </Row>
-    </Section>
-  );
-}
-
 const PAGES: { id: string; title: string; icon: IconName; body: () => ReactNode }[] = [
-  { id: "profile", title: "Profile", icon: "account", body: () => <ProfileSettings /> },
   { id: "appearance", title: "Appearance", icon: "appearance", body: () => <Appearance /> },
   { id: "editor", title: "Editor", icon: "type", body: () => <Editor /> },
-  { id: "team", title: "Team", icon: "team", body: () => <TeamSettings /> },
-  { id: "connections", title: "Connections", icon: "plug", body: () => <Connections /> },
-  { id: "assistant", title: "Assistant", icon: "assistant", body: () => <Assistant /> },
   { id: "plugins", title: "Plugins", icon: "plugins", body: () => <Plugins /> },
-  { id: "privacy", title: "Privacy", icon: "privacy", body: () => <Privacy /> },
-  { id: "updates", title: "Updates", icon: "download", body: () => <UpdateSettings /> },
 ];
 
 interface Props {
@@ -357,7 +216,6 @@ export default function SettingsView({ page, returnFocus, onPage, onClose }: Pro
       });
     };
   }, [returnFocus]);
-  useEffect(() => track("settings_opened", { page }), [page]);
   const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();

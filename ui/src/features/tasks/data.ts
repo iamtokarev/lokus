@@ -7,14 +7,13 @@ export interface Task {
   path: string;
   root: string;
   expected: Record<TaskField, unknown>;
-  /** Its short name for people and the assistant: T-12. */
+  /** Its short name: T-12. */
   key: string;
   number: number;
   title: string;
   status: string;
   priority: string;
   assignee: string;
-  customer: string;
   due: string;
   labels: string[];
   /** Where its card was dropped in its column; null until someone has placed it by hand. */
@@ -54,7 +53,6 @@ export async function loadTasks(): Promise<Task[]> {
         status: word(r.props.status).toLowerCase(),
         priority: word(r.props.priority).toLowerCase(),
         assignee: word(r.props.assignee),
-        customer: word(r.props.customer),
         due: word(r.props.due),
         labels: Array.isArray(r.props.labels) ? r.props.labels.map(String) : [],
         position: typeof r.props.position === "number" ? r.props.position : null,
@@ -77,7 +75,6 @@ export type TaskField = "status" | "priority" | "assignee" | "due";
 export async function placeTask(task: Task, status: string, before: Task | null): Promise<void> {
   const root = task.root;
   if (app.get().vault?.root !== root) throw new Error("Open the task's workspace before moving it.");
-  if (app.get().sync.role === "viewer") throw new Error("Only editors can change shared tasks.");
   await save(task.path);
   if (hasUnsaved(task.path)) throw new Error("Save the task's open tab before moving it.");
   const moved = task.status !== status;
@@ -87,10 +84,8 @@ export async function placeTask(task: Task, status: string, before: Task | null)
 export async function editTask(task: Task, field: TaskField, value: string | null): Promise<void> {
   const root = task.root;
   if (app.get().vault?.root !== root) throw new Error("Open the task's workspace before editing it.");
-  if (app.get().sync.role === "viewer") throw new Error("Only editors can change shared tasks.");
   await save(task.path);
   if (hasUnsaved(task.path)) throw new Error("Save the task's open tab before changing it here.");
-  if (app.get().sync.role === "viewer") throw new Error("Only editors can change shared tasks.");
   await runCore("tasks.record", { task: { path: task.path, [field]: value, expected: { [field]: task.expected[field] } } }, root);
 }
 
@@ -122,18 +117,11 @@ export function dueText(due: string): { text: string; late: boolean } | null {
   return { text: at.toLocaleDateString(undefined, { month: "short", day: "numeric" }), late: at.getTime() < new Date().setHours(0, 0, 0, 0) };
 }
 
-/**
- * Who a task can be given to: everyone already named as an assignee or as a customer's owner,
- * and the person signed in. Names only; a new one can always be typed.
- */
-export async function loadAssignees(me?: string | null): Promise<string[]> {
+/** Who a task can be given to: everyone already named as an assignee. A new name can always be typed. */
+export async function loadAssignees(): Promise<string[]> {
   const rows = await runCore<Row[]>("props.rows", { folder: "", deep: true }).catch(() => [] as Row[]);
   const names = new Set<string>();
-  for (const row of rows) {
-    if (row.props.type === "task") names.add(word(row.props.assignee));
-    if (row.props.type === "customer") names.add(word(row.props.owner));
-  }
-  if (me) names.add(me);
+  for (const row of rows) if (row.props.type === "task") names.add(word(row.props.assignee));
   names.delete("");
   return [...names].sort((a, b) => a.localeCompare(b));
 }

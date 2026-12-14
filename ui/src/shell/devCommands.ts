@@ -145,87 +145,15 @@ const commands: Command[] = [
     },
   },
   {
-    // Put the update pop-up or "What's new" into any state, to look at it without a real release.
-    id: "updates.pretend",
-    title: "Show an update state",
-    hidden: true,
-    async run(args) {
-      const { updates } = await import("../features/updates/updates");
-      const { posts, ...rest } = args as Record<string, unknown>;
-      updates.set({ ...rest, ...(Array.isArray(posts) ? { posts } : {}) });
-      const { posts: all, ...state } = updates.get();
-      return { ...state, posts: all.map((p) => p.id) };
-    },
-  },
-  {
-    // Be someone a local relay knows by a fixed token, to drive teams and invitations: `email=` and `token=`.
-    id: "account.pretend",
-    title: "Stand in for a sign-in",
-    hidden: true,
-    async run(args) {
-      const { pretendAccount } = await import("../bridge/auth");
-      const { app } = await import("./workspace");
-      const account = pretendAccount(String(args.email ?? ""), String(args.token ?? ""));
-      app.set({ account });
-      return { account };
-    },
-  },
-  {
-    // Where sync stands, and how long each step of connecting takes, with the real account.
-    id: "debug.sync",
-    title: "Say where sync stands",
-    hidden: true,
-    async run() {
-      const { app } = await import("./workspace");
-      const auth = await import("../bridge/auth");
-      const sync = await import("../bridge/sync");
-      const timed = async <T,>(work: () => Promise<T>) => {
-        const began = Date.now();
-        const settled = await Promise.race([work().then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, v: String(e) })), new Promise<{ ok: false; v: string }>((r) => setTimeout(() => r({ ok: false, v: "no answer in 8s" }), 8000))]);
-        return { ms: Date.now() - began, ...settled };
-      };
-      const token = await timed(() => auth.accessToken());
-      const watch = await timed(async () => {
-        const stop = await auth.onAccessToken(() => {});
-        stop();
-        return "registered";
-      });
-      const status = await timed(() => sync.syncStatus());
-      return {
-        ui: app.get().sync,
-        account: app.get().account?.email ?? null,
-        saved: app.get().team,
-        accessToken: { ms: token.ms, ok: token.ok, length: token.ok && typeof token.v === "string" ? token.v.length : token.v },
-        onAccessToken: watch,
-        rust: status,
-      };
-    },
-  },
-  {
-    // Where things stand, read without asking the account service or the relay anything.
+    // Where things stand: the open folder, what is said on screen, and the buttons offered.
     id: "debug.state",
-    title: "Say what is open and how it syncs",
+    title: "Say what is open",
     hidden: true,
     async run() {
       const { app } = await import("./workspace");
-      const { sync, account, vault } = app.get();
+      const { vault, active, tabs } = app.get();
       const said = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.innerText.trim()).filter(Boolean);
-      return { vault: vault?.root ?? null, sync, account: account?.email ?? null, label: said(".account-text small")[0] ?? null, toast: said(".toast")[0] ?? null, team: said(".settings")[0] ?? null, buttons: said(".settings button, .overlay button, .toast button"), stored: Object.keys(localStorage).filter((k) => k.startsWith("lokus.sync") || k.endsWith("-auth-token")).sort() };
-    },
-  },
-  {
-    // Sign a made-up address in with its password, as the account window does: `email=` and `password=`.
-    id: "account.signIn",
-    title: "Sign in with an email and password",
-    hidden: true,
-    async run(args) {
-      const { signIn } = await import("../bridge/auth");
-      const { app } = await import("./workspace");
-      const { leaveOnboarding } = await import("../features/onboarding/onboarding");
-      const account = await signIn(String(args.email ?? ""), String(args.password ?? ""));
-      leaveOnboarding(true);
-      app.set({ account });
-      return { account: account.email };
+      return { vault: vault?.root ?? null, active, tabs, toast: said(".toast")[0] ?? null, buttons: said(".settings button, .overlay button, .toast button") };
     },
   },
   {
@@ -237,15 +165,6 @@ const commands: Command[] = [
       if (typeof args.value === "string") localStorage.setItem(String(args.key), args.value);
       else localStorage.removeItem(String(args.key));
       return { keys: Object.keys(localStorage).sort() };
-    },
-  },
-  {
-    id: "analytics.recent",
-    title: "The last things counted",
-    hidden: true,
-    async run() {
-      const a = await import("../bridge/analytics");
-      return { on: a.analyticsEnabled(), chats: a.chatSharingEnabled(), events: a.recent.slice(-40) };
     },
   },
   {

@@ -1,5 +1,4 @@
 /** @part-of ui.shell */
-import { track } from "../bridge/analytics";
 import { runCore } from "../bridge/core";
 
 /**
@@ -14,9 +13,6 @@ export interface Command {
   keys?: string;
   /** Hidden commands exist for scripts and tests, not for people. */
   hidden?: boolean;
-  /** The word that runs it from the assistant's chat box ("compact" for /compact), and what may follow it. */
-  slash?: string;
-  takes?: string;
   run(args: Record<string, unknown>): unknown;
 }
 
@@ -43,7 +39,6 @@ export function listCommands(): Command[] {
 export async function runCommand(id: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const command = registry.get(id);
   if (!command) return runCore(id, args);
-  if (!command.hidden) track("command_run", { id });
   return command.run(args);
 }
 

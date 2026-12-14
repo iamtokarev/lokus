@@ -1,7 +1,6 @@
 //! @part-of desktop
 //! The workspaces this person has: every folder they have opened in Lokus, kept as a list so
-//! they can move between them. A workspace is a folder; whether it is shared with a team is
-//! the folder's own business.
+//! they can move between them. A workspace is a folder.
 
 use std::path::{Path, PathBuf};
 
@@ -65,16 +64,7 @@ pub fn vault_list(app: AppHandle) -> Vec<Value> {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| root.clone());
-            // Which team, and what it is called, so two folders of two same-named teams can be told apart.
-            let team = lokus_sync::team::kept(Path::new(root));
-            json!({
-                "name": name,
-                "root": root,
-                "team": team.is_some(),
-                "workspace": team.as_ref().map(|t| &t.workspace),
-                "server": team.as_ref().map(|t| t.server.trim_end_matches('/')),
-                "teamName": team.as_ref().and_then(|t| t.name.as_ref()),
-            })
+            json!({ "name": name, "root": root })
         })
         .collect()
 }
@@ -89,7 +79,6 @@ pub fn vault_forget(app: AppHandle, root: String) {
             .as_ref()
             .is_some_and(|o| o.core.vault.root() == Path::new(&root))
         {
-            crate::sync::stop_for(&app);
             *open = None;
             // Every window shows the same folder: each one puts it away.
             let _ = app.emit("vault:closed", &root);

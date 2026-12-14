@@ -1,6 +1,6 @@
 # Working in this repo
 
-Lokus is a local-first markdown notes app for teams. This branch is a ground-up rewrite; the old
+Lokus is a local-first markdown notes app for one person, on one computer. This branch is a ground-up rewrite; the old
 app is at tag `v1-legacy` and is reference only. Do not copy code from it.
 
 Read first: [`MAP.md`](./MAP.md) (where a change goes), [`docs/design.md`](./docs/design.md) (how
@@ -8,8 +8,8 @@ the system works), [`docs/decisions.md`](./docs/decisions.md) (why, and who deci
 
 ## Hard rules (the build fails: `node checks/run.mjs`)
 
-1. **Logic lives in Rust; the UI only renders.** UI code reaches Rust, the network, Supabase and
-   PostHog only through `ui/src/bridge/`.
+1. **Logic lives in Rust; the UI only renders.** UI code reaches Rust and the operating system only
+   through `ui/src/bridge/`.
 2. **`lokus-core` has no Tauri and no networking in it.**
 3. **Reading a note and saving it unchanged leaves the file byte-identical.**
 4. **Every source file starts with its `@part-of` marker**, matching `parts.json`.
@@ -26,7 +26,7 @@ Every agent working here follows these. They are the owner's.
 - **One remark is not a mandate.** A stated preference ("lightweight") is weighed against UX and
   features; it does not bend the whole design. Do not go to extremes on it.
 - **But do not under-build either.** The parts that cannot be retrofitted are done properly the
-  first time: the plugin sandbox, byte-identical saves, sync that never overwrites a file.
+  first time: the plugin sandbox, byte-identical saves.
 
 ### One of everything
 
@@ -43,12 +43,10 @@ Every agent working here follows these. They are the owner's.
 - **Logic in Rust, UI only renders.** The UI reaches the outside world through one folder
   (`ui/src/bridge/`).
 - **Everything is a command.** A feature is a named command with JSON in and out, so the CLI, the
-  palette, shortcuts, plugins and the assistant all reach it the same way.
-- **Plain files are the truth.** Anything derived (the index, history, sync state) can be deleted
+  palette, shortcuts and plugins all reach it the same way.
+- **Plain files are the truth.** Anything derived (the index, history) can be deleted
   and rebuilt.
-- **Works offline.** Opening and editing a note never needs the server.
-- **The server checks permissions** when a connection opens and again the moment someone's
-  access changes, not per edit.
+- **Local only.** There is no server, account or sync; nothing leaves the computer.
 
 ## Proving it works
 

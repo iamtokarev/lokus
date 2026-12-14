@@ -2,22 +2,17 @@
 //! The Lokus engine: everything that touches a vault lives here.
 //!
 //! This crate knows nothing about Tauri, windows or the network. Shells
-//! (desktop app, CLI, later the sync client) call [`commands::run`].
+//! (desktop app, CLI) call [`commands::run`].
 
-pub mod chats;
 pub mod commands;
 pub mod error;
 pub mod files;
 pub mod frontmatter;
 pub mod history;
 pub mod index;
-pub mod ingest;
-pub mod noticed;
 pub mod plugins;
-pub mod skills;
 pub mod starter;
 pub mod tasks;
-pub mod things;
 pub mod vault;
 pub mod watch;
 

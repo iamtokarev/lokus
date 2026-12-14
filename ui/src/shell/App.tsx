@@ -1,13 +1,6 @@
 /** @part-of ui.shell */
-import { track } from "../bridge/analytics";
-import { type CSSProperties, lazy, type PointerEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, lazy, type PointerEvent, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 
-import { identify } from "../bridge/analytics";
-import { accountsAvailable } from "../bridge/auth";
-import { isMainWindow } from "../bridge/core";
-import { AiPanel } from "../features/ai/AiPanel";
-import { chat, continueShared, newChat, shareChat } from "../features/ai/chat";
-import { AccountDialog } from "../features/auth/AccountDialog";
 import { Backlinks } from "../features/backlinks/Backlinks";
 import { FileTree } from "../features/file-tree/FileTree";
 import { FileView } from "../features/files/FileView";
@@ -30,13 +23,8 @@ import {
   createFolder,
   createNoteIn,
   createRow,
-  deleteEntry,
   getEditor,
-  CALENDAR_TAB,
-  closeCalendar,
   GRAPH_TAB,
-  notify,
-  showCalendar,
   isNotePath, moveTab, openNote,
   reloadFromDisk,
   renameEntry,
@@ -46,26 +34,15 @@ import {
   setPanelWidth,
   setSidebarWidth,
   showGraph,
-  makeRoomForEvent,
 } from "./workspace";
 
 // The graph is only loaded when someone opens it.
-// So is the calendar: until then none of it is loaded or run.
-const CalendarView = lazy(() => import("../features/calendar/CalendarView"));
 const GraphView = lazy(() => import("../features/graph/GraphView"));
 const SettingsView = lazy(() => import("../features/settings/SettingsView"));
 const DatabaseView = lazy(() => import("../features/database/DatabaseView"));
-import { Avatar } from "../features/profile/Profile";
 import { onboarding } from "../features/onboarding/onboarding";
 import { Start } from "../features/onboarding/Start";
-import { Invited } from "../features/teams/Invite";
-import { NoteSuggestions, NoticedButton, NoticedDrawer } from "../features/noticed/NoticedList";
-import { Misplaced, NewsButton, UpdateCard, WhatsNew } from "../features/updates/UpdateCard";
-import { useMe } from "../features/profile/profiles";
 
-const CustomersList = lazy(() => import("../features/customers/CustomersList"));
-const CustomerProfile = lazy(() => import("../features/customers/CustomerProfile"));
-const PersonProfile = lazy(() => import("../features/customers/PersonProfile"));
 const Onboarding = lazy(() => import("../features/onboarding/Setup"));
 const TasksBoard = lazy(() => import("../features/tasks/TasksBoard"));
 const TaskProfile = lazy(() => import("../features/tasks/TaskProfile"));
@@ -124,27 +101,11 @@ function Sidebar() {
           <span>Graph</span>
           <kbd>{formatKeys("Mod-g")}</kbd>
         </button>
-        <button onClick={() => act("customers.open")}>
-          <Icon name="customers" />
-          <span>Customers</span>
-          <kbd>{formatKeys("Mod-Shift-c")}</kbd>
-        </button>
         <button onClick={() => act("tasks.open")}>
           <Icon name="board" />
           <span>Tasks</span>
           <kbd>{formatKeys("Mod-Shift-t")}</kbd>
         </button>
-        <button onClick={() => act("calendar.open")}>
-          <Icon name="calendar" />
-          <span>Calendar</span>
-          <kbd>{formatKeys("Mod-Shift-l")}</kbd>
-        </button>
-        <button onClick={() => act("ai.open")}>
-          <Icon name="assistant" />
-          <span>Assistant</span>
-          <kbd>{formatKeys("Mod-j")}</kbd>
-        </button>
-        <NoticedButton />
         <button onClick={() => act("note.new")}>
           <Icon name="compose" />
           <span>New note</span>
@@ -170,7 +131,7 @@ function Sidebar() {
           onReveal={revealTree}
         />
       </div>
-      <AccountBar act={act} />
+      <SidebarFoot act={act} />
      </div>
       <div
         className="sidebar-resizer"
@@ -182,58 +143,17 @@ function Sidebar() {
   );
 }
 
-const SYNC_LABEL = { off: "Sync is off", online: "Synced", connecting: "Connecting…", offline: "Offline", refused: "Sync stopped", signin: "Sign in again", outsider: "Not a member" } as const;
-
-/** The foot of the sidebar: who is signed in and how sync is doing, with the account's actions in a menu. */
-function AccountBar({ act }: { act(id: string): void }) {
-  const account = useStore(app, (s) => s.account);
-  const sync = useStore(app, (s) => s.sync);
-  const [menu, setMenu] = useState(false);
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(false);
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [menu]);
-  const pick = (id: string) => {
-    setMenu(false);
-    act(id);
-  };
-  const me = useMe();
-  const name = me?.name ?? "";
-
+/** The foot of the sidebar: the way to Settings. */
+function SidebarFoot({ act }: { act(id: string): void }) {
   return (
-    <div className="account-bar" onMouseDown={(e) => e.stopPropagation()}>
-      {menu && (
-        <div className="menu account-menu">
-          {account && <p className="account-menu-email">{account.email}</p>}
-          {account && <button onClick={() => pick("profile.open")}>Your profile</button>}
-          <button onClick={() => pick("teams.open")}>{sync.status === "off" ? "Sync with a team…" : "Team sync…"}</button>
-          <button onClick={() => pick("settings.open")}>Settings</button>
-          {account && (
-            <>
-              <hr />
-              <button onClick={() => pick("account.signOut")}>Sign out</button>
-            </>
-          )}
-        </div>
-      )}
-      <button
-        className={`account-row${menu ? " open" : ""}`}
-        onClick={() => ((account || !accountsAvailable) && sync.status !== "signin" ? setMenu((m) => !m) : act("account.signIn"))}
-      >
-        <span className="account-avatar">
-          {account ? <Avatar name={name} picture={me?.picture} size={28} /> : <Icon name="account" />}
-          <span className={`sync-dot ${sync.status}`} />
+    <div className="sidebar-foot">
+      <button className="foot-row" onClick={() => act("settings.open")}>
+        <span className="foot-icon">
+          <Icon name="settings" />
         </span>
-        <span className="account-text">
-          <span className="tree-name">{account ? name : accountsAvailable ? "Sign in" : "This device"}</span>
-          <small className="tree-name">{account || !accountsAvailable || sync.status === "signin" ? SYNC_LABEL[sync.status] : "For sync and teams"}</small>
+        <span className="foot-text">
+          <span className="tree-name">Settings</span>
         </span>
-      </button>
-      <NewsButton />
-      <button className="account-gear" title="Settings" onClick={() => act("settings.open")}>
-        <Icon name="settings" />
       </button>
     </div>
   );
@@ -271,7 +191,6 @@ function Tabs() {
   const dirty = useStore(app, (s) => s.dirty);
   const sidebar = useStore(app, (s) => s.sidebar);
   const narrow = useStore(app, (s) => s.narrow);
-  const peers = useStore(app, (s) => s.peers);
   const view = useStore(app, (s) => s.view);
   const file = useStore(app, (s) => s.file);
   const icon = useStore(app, (s) => s.properties.icon);
@@ -279,7 +198,7 @@ function Tabs() {
   const icons = useRef<Record<string, string | undefined>>({});
   if (active) icons.current[active] = icon;
   const strip = useRef<HTMLDivElement>(null);
-  const shown = view === "graph" ? GRAPH_TAB : view === "calendar" ? CALENDAR_TAB : view === "file" ? file : active;
+  const shown = view === "graph" ? GRAPH_TAB : view === "file" ? file : active;
   // The tab in front is never scrolled out of sight.
   useEffect(() => {
     // An end with tabs off it is marked, so the strip fades there.
@@ -311,10 +230,10 @@ function Tabs() {
       </button>
       <div className="tab-strip" ref={strip} role="tablist" data-tauri-drag-region onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       {tabs.map((path) => {
-        const special = path === GRAPH_TAB || path === CALENDAR_TAB;
-        const front = path === GRAPH_TAB ? view === "graph" : path === CALENDAR_TAB ? view === "calendar" : (view === "note" && path === active) || (view === "file" && path === file);
-        const name = path === GRAPH_TAB ? "Graph" : path === CALENDAR_TAB ? "Calendar" : tabName(path);
-        const open = () => (path === GRAPH_TAB ? showGraph() : path === CALENDAR_TAB ? showCalendar() : void openNote(path));
+        const special = path === GRAPH_TAB;
+        const front = path === GRAPH_TAB ? view === "graph" : (view === "note" && path === active) || (view === "file" && path === file);
+        const name = path === GRAPH_TAB ? "Graph" : tabName(path);
+        const open = () => (path === GRAPH_TAB ? showGraph() : void openNote(path));
         return (
         <div
           key={path}
@@ -347,8 +266,6 @@ function Tabs() {
         >
           {path === GRAPH_TAB ? (
             <Icon name="graph" size={14} />
-          ) : path === CALENDAR_TAB ? (
-            <Icon name="calendar" size={14} />
           ) : !isNotePath(path) ? (
             <Icon name="file" size={14} />
           ) : isPicture(icons.current[path]) ? (
@@ -365,7 +282,7 @@ function Tabs() {
             aria-label={`Close ${name}`}
             tabIndex={-1}
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={() => (path === GRAPH_TAB ? closeGraph() : path === CALENDAR_TAB ? closeCalendar() : void closeTab(path))}
+            onClick={() => (path === GRAPH_TAB ? closeGraph() : void closeTab(path))}
           >
             <Icon name="close" size={12} />
           </button>
@@ -376,15 +293,6 @@ function Tabs() {
       <button className="tab-new" title={`Open a note in a new tab (${formatKeys("Mod-t")})`} aria-label="New tab" onClick={() => void runCommand("tab.new")}>
         <Icon name="plus" size={14} />
       </button>
-      {peers.length > 0 && (
-        <div className="peers" title={peers.map((p) => p.name).join(", ")}>
-          {peers.slice(0, 5).map((p, i) => (
-            <span key={i} className="peer" style={{ background: p.color }}>
-              {p.name.slice(0, 1).toUpperCase()}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -401,7 +309,7 @@ function Page() {
   }, []);
 
   return (
-    <div className={`page${properties.type === "customer" ? " customer" : properties.view === "customers" || properties.view === "tasks" ? " customers" : ""}`} hidden={!active || view !== "note"}>
+    <div className={`page${properties.view === "tasks" ? " board-page" : ""}`} hidden={!active || view !== "note"}>
       {active && conflict === active && (
         <div className="banner">
           <span>This note changed on disk while you were editing it.</span>
@@ -409,7 +317,7 @@ function Page() {
           <button onClick={() => void save(active, true)}>Keep mine</button>
         </div>
       )}
-      {active && properties.view !== "customers" && properties.view !== "tasks" && (
+      {active && properties.view !== "tasks" && (
         <PageHeader
           path={active}
           properties={properties}
@@ -417,13 +325,12 @@ function Page() {
             const folder = active.includes("/") ? `${active.slice(0, active.lastIndexOf("/"))}/` : "";
             void renameEntry(active, `${folder}${name}.md`);
           }}
-          onProperty={(key, value) => (track("action", { feature: "page", action: "property_changed" }), getEditor()?.setProperty(key, value))}
+          onProperty={(key, value) => getEditor()?.setProperty(key, value)}
           resolveImage={resolveImage}
           saveImage={saveFile}
           onEnter={() => getEditor()?.view.focus()}
         />
       )}
-      {active && <NoteSuggestions path={active} />}
       {active && (properties.view === "table" || properties.view === "board") && (
         <div className={properties.view === "board" ? "page-wide" : "page-column"}>
           <Boundary name="This view">
@@ -455,62 +362,7 @@ function Page() {
         <div className="page-column">
           <Boundary name="This task">
             <Suspense fallback={null}>
-              <TaskProfile properties={properties} onProperty={(key, value) => (track("action", { feature: "tasks", action: "property_changed", key }), getEditor()?.setProperty(key, value))} onOpen={(p) => void openNote(p)} />
-            </Suspense>
-          </Boundary>
-        </div>
-      )}
-      {active && properties.type === "chat" && (
-        <div className="page-column">
-          <div className="banner chat-banner">
-            <span>
-              A conversation with the assistant{properties.shared_by ? `, shared by ${properties.shared_by}` : ""}.
-            </span>
-            <button onClick={() => void continueShared(active)}>Carry on from here</button>
-          </div>
-        </div>
-      )}
-      {active && properties.view === "customers" && (
-        <div className="page-bleed">
-          <Boundary name="The customers list">
-            <Suspense fallback={null}>
-              <CustomersList
-                folder={(properties.source ?? "customers").replace(/^\/|\/$/g, "")}
-                version={version}
-                onOpen={(p) => void openNote(p)}
-                onNew={createRow}
-                onDelete={deleteEntry}
-              />
-            </Suspense>
-          </Boundary>
-        </div>
-      )}
-      {active && properties.type === "customer" && (
-        <div className="page-column">
-          <Boundary name="This customer">
-            <Suspense fallback={null}>
-              <CustomerProfile
-                path={active}
-                properties={properties}
-                version={version}
-                onProperty={(key, value) => (track("action", { feature: "page", action: "property_changed" }), getEditor()?.setProperty(key, value))}
-                onOpen={(p) => void openNote(p)}
-              />
-            </Suspense>
-          </Boundary>
-        </div>
-      )}
-      {active && properties.type === "person" && (
-        <div className="page-column">
-          <Boundary name="This person">
-            <Suspense fallback={null}>
-              <PersonProfile
-                path={active}
-                properties={properties}
-                version={version}
-                onProperty={(key, value) => (track("action", { feature: "page", action: "property_changed" }), getEditor()?.setProperty(key, value))}
-                onOpen={(p) => void openNote(p)}
-              />
+              <TaskProfile properties={properties} onProperty={(key, value) => getEditor()?.setProperty(key, value)} />
             </Suspense>
           </Boundary>
         </div>
@@ -523,7 +375,7 @@ function Page() {
   );
 }
 
-/** The panel on the right: the assistant or a plugin's view. */
+/** The panel on the right: a plugin's view. */
 function Panel() {
   const panel = useStore(app, (s) => s.panel);
   const width = useStore(app, (s) => s.panelWidth);
@@ -544,28 +396,13 @@ function Panel() {
     <aside className="panel" style={{ width }}>
       <div className="panel-resizer" title="Drag to resize, double-click to reset" onPointerDown={startResize} onDoubleClick={() => setPanelWidth(360)} />
       <div className="panel-head" data-tauri-drag-region>
-        <span className="tree-name">{panel.kind === "plugin" ? panel.title : "Assistant"}</span>
-        {panel.kind === "ai" && (
-          <button className="panel-close" title="Share this conversation with the workspace" onClick={() => void shareChat()}>
-            <Icon name="share" size={14} />
-          </button>
-        )}
-        {panel.kind === "ai" && (
-          <button className="panel-close" title="Earlier conversations" onClick={() => chat.set((s) => ({ history: !s.history }))}>
-            <Icon name="history" size={14} />
-          </button>
-        )}
-        {panel.kind === "ai" && (
-          <button className="panel-close" title="New chat" onClick={newChat}>
-            <Icon name="compose" size={14} />
-          </button>
-        )}
+        <span className="tree-name">{panel.title}</span>
         <button className="panel-close" title="Close" onClick={() => app.set({ panel: null })}>
           <Icon name="close" size={14} />
         </button>
       </div>
-      <Boundary name={panel.kind === "plugin" ? panel.title : "The assistant"}>
-        {panel.kind === "plugin" ? <PluginView plugin={panel.plugin} page={panel.page} /> : <AiPanel />}
+      <Boundary name={panel.title}>
+        <PluginView plugin={panel.plugin} page={panel.page} />
       </Boundary>
     </aside>
   );
@@ -593,7 +430,6 @@ export function App() {
   const ready = useStore(app, (s) => s.ready);
   const vault = useStore(app, (s) => s.vault);
   const settings = useStore(app, (s) => s.settings);
-  const accountDialog = useStore(app, (s) => s.accountDialog);
   const settingsOpen = !!settings;
   const settingsFocus = useMemo(() => {
     if (!settingsOpen) return null;
@@ -626,39 +462,18 @@ export function App() {
   if (!ready) return <div className="welcome" data-tauri-drag-region />;
   return (
     <>
-      {vault ? (
-        <Workspace />
-      ) : (
-        <>
-          <Welcome />
-          {/* Someone who has not opened a folder yet is still told about an update. */}
-          <UpdateCard />
-          <WhatsNew />
-        </>
-      )}
+      {vault ? <Workspace /> : <Welcome />}
       {onboardingOpen && (
         <Suspense fallback={null}>
           <Onboarding />
         </Suspense>
       )}
-      <Misplaced />
-      {/* While setup is open it makes the offer itself, as one of its steps. */}
-      {!onboardingOpen && isMainWindow() && <Invited />}
       {settings && (
         <Boundary name="Settings">
           <Suspense fallback={null}>
             <SettingsView page={settings} returnFocus={settingsFocus} onPage={(page) => app.set({ settings: page })} onClose={() => app.set({ settings: null })} />
           </Suspense>
         </Boundary>
-      )}
-      {accountDialog && (
-        <AccountDialog
-          onClose={() => app.set({ accountDialog: false })}
-          onDone={(account) => {
-            identify(account.id);
-            app.set({ account, accountDialog: false });
-          }}
-        />
       )}
     </>
   );
@@ -692,13 +507,6 @@ function Workspace() {
             </Suspense>
           </Boundary>
         )}
-        {view === "calendar" && (
-          <Boundary name="The calendar">
-            <Suspense fallback={null}>
-              <CalendarView onOpen={open} onNotice={notify} onRoom={makeRoomForEvent} />
-            </Suspense>
-          </Boundary>
-        )}
         {view === "file" && file && (
           <Boundary name="This file">
             <FileView key={file} path={file} />
@@ -709,9 +517,6 @@ function Workspace() {
       <Panel />
       {palette === "search" && <SearchPalette onOpen={open} onClose={() => app.set({ palette: null })} />}
       {palette && palette !== "search" && <Palette key={palette} mode={palette} />}
-      <NoticedDrawer />
-      <UpdateCard />
-      <WhatsNew />
       {notice && (
         <div className="toast" role="status" title="Click to dismiss" onClick={() => app.set({ notice: null, noticeAction: null })}>
           {notice}

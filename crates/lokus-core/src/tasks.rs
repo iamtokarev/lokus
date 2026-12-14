@@ -1,11 +1,11 @@
 //! @part-of core
-//! Tasks: the team's work, one note each.
+//! Tasks: work to do, one note each.
 //!
 //! A task is a note marked `type: task` in the tasks folder. Its file name is its title; its
 //! properties say where it stands (`status`), how much it matters (`priority`), whose it is
-//! (`assignee`), which customer it is for (`customer`), when it is due and how it is labelled.
-//! Each gets a short number (`T-12`) so people and the assistant can name it. Recording the same
-//! task again updates it, so a sender (a person, the assistant, a team's own systems) may repeat.
+//! (`assignee`), when it is due and how it is labelled. Each gets a short number (`T-12`) so it
+//! can be named. Recording the same task again updates it, so a sender (the app, the CLI, a
+//! plugin) may repeat.
 
 use serde_json::{json, Value};
 
@@ -309,7 +309,7 @@ pub fn place(vault: &Vault, task: &Value) -> Result<(i64, Vec<(String, f64)>)> {
 /// Add or update one task. Gives back its path and its number.
 ///
 /// `task` may carry: `key` (an existing task's number, to update exactly that one), `title`,
-/// `status`, `priority`, `assignee`, `customer`, `due` (YYYY-MM-DD), `labels` (a list of words),
+/// `status`, `priority`, `assignee`, `due` (YYYY-MM-DD), `labels` (a list of words),
 /// `position` (a number: where its card was dropped in its column),
 /// `link` and `text` (what the task is about, used when the note is first made). Without `key`,
 /// a task with the same title is updated rather than made twice.
@@ -412,7 +412,6 @@ pub fn record(vault: &Vault, task: &Value) -> Result<(String, i64)> {
     set("status", status.clone());
     set("priority", priority);
     set("assignee", line(task, "assignee", 80)?);
-    set("customer", line(task, "customer", 120)?);
     set("due", due);
     set("link", link);
     if let Some(labels) = labels {
@@ -666,7 +665,7 @@ mod tests {
     #[test]
     fn a_task_gets_a_number_and_is_updated_not_made_twice() {
         let (_dir, v) = vault();
-        let first = record(&v, &json!({ "title": "Fix CSV export over 50k rows", "priority": "high", "customer": "Northwind", "labels": ["Bug", "churn risk"], "text": "Third report." })).unwrap();
+        let first = record(&v, &json!({ "title": "Fix CSV export over 50k rows", "priority": "high", "labels": ["Bug", "churn risk"], "text": "Third report." })).unwrap();
         assert_eq!(
             first,
             ("tasks/Fix CSV export over 50k rows.md".to_string(), 1)
