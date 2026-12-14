@@ -35,8 +35,6 @@ export function PageHeader({ path, properties, onRename, onProperty, onEnter, re
 
   const { cover, icon } = properties;
   const upload = useRef<HTMLInputElement>(null);
-  // A customer or a person is shown by a picture (a logo, a face) rather than an emoji.
-  const pictured = properties.type === "customer" || properties.type === "person";
   const picture = isPicture(icon) ? resolveImage(icon) : null;
   const usePicture = async (file: File | undefined) => {
     if (!file || !file.type.startsWith("image/")) return;
@@ -71,8 +69,7 @@ export function PageHeader({ path, properties, onRename, onProperty, onEnter, re
         )}
         {(!icon || !cover) && (
           <div className="page-ghosts">
-            {!icon && pictured && <button onClick={() => upload.current?.click()}><Icon name="addCover" size={14} />Add a picture</button>}
-            {!icon && !pictured && <button onClick={() => onProperty("icon", pick(ICONS))}><Icon name="addIcon" size={14} />Add icon</button>}
+            {!icon && <button onClick={() => onProperty("icon", pick(ICONS))}><Icon name="addIcon" size={14} />Add icon</button>}
             {!cover && <button onClick={() => onProperty("cover", pick(COVERS))}><Icon name="addCover" size={14} />Add cover</button>}
           </div>
         )}

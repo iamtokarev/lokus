@@ -456,7 +456,7 @@ impl Index {
         for item in found {
             let (path, title) = item.map_err(db_err)?;
             let parent = path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
-            // Folder names match whatever their letter case: "Customers" is the folder "customers".
+            // Folder names match whatever their letter case: "Projects" is the folder "projects".
             let inside = deep
                 && (folder.is_empty()
                     || parent

@@ -12,7 +12,6 @@ On Windows and Linux, use Ctrl where this says ⌘.
 | New note | ⌘ N |
 | Today's note | ⌘ ⇧ D |
 | Go to a heading | ⌘ ⇧ O |
-| Assistant | ⌘ J |
 | Graph | ⌘ G |
 | Show or hide the sidebar | ⌘ \ |
 | Settings | ⌘ , |

@@ -24,8 +24,12 @@ pub fn seed(vault: &Vault) -> Result<Vec<String>> {
             include_str!("starter/roadmap.md").into(),
         ),
         (
-            "Projects/Invite the team.md",
-            card("todo", "", "Sync with a team, then send an invite code."),
+            "Projects/Try a plugin.md",
+            card(
+                "todo",
+                "",
+                "Write a small plugin, or install one from a folder in Settings, Plugins.",
+            ),
         ),
         (
             "Projects/Write the first real note.md",

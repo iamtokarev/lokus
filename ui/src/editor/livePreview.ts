@@ -606,7 +606,7 @@ class Table extends WidgetType {
         const cell = table.rows[i].cells[col];
         cell.style.textAlign = align[col] ?? "";
         if (cell === document.activeElement) {
-          // Own typing already matches. Anything else is a teammate's change to this cell: show it,
+          // Own typing already matches. Anything else is an outside change to this cell: show it,
           // or the next key pressed would write the old text back over theirs.
           const has = (cell.textContent ?? "").replace(/\s*\n\s*/g, " ").trim().replace(/\\\|/g, "|");
           if (has !== text) {
@@ -658,7 +658,7 @@ class Table extends WidgetType {
     const lines = this.source.split("\n");
     how(lines);
     const next = lines.join("\n");
-    // A table that is no longer what this was drawn from (another note, a teammate) is left alone.
+    // A table that is no longer what this was drawn from (another note, an outside edit) is left alone.
     if (next === this.source || view.state.sliceDoc(this.from, this.from + this.source.length) !== this.source) return;
     const { from, to, insert } = differing(this.source, next);
     view.dispatch({ changes: { from: this.from + from, to: this.from + to, insert }, userEvent: "input.type" });

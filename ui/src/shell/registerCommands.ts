@@ -2,12 +2,7 @@
 import { flushSync } from "react-dom";
 
 import { closeWindow, isMainWindow, newWindow } from "../bridge/core";
-import { aiSettings, changeAiConfig } from "../bridge/ai";
-import { identify } from "../bridge/analytics";
 import { runCore } from "../bridge/core";
-import { accountsAvailable, signOut } from "../bridge/auth";
-import { answer, answerAll, ask, attachToChat, chat, compactChat, detach, newChat } from "../features/ai/chat";
-import { analyticsCommands } from "../features/analytics/commands";
 import { COVERS } from "../features/page-header/Cover";
 import { ICONS } from "../features/page-header/PageHeader";
 import { type Command, isMac, registerCommands } from "./commands";
@@ -26,17 +21,11 @@ import {
   reopenTab,
   revealInFinder,
   stepHistory,
-  connectSync,
   createNote,
   deleteEntry,
-  disconnectSync,
   getEditor,
-  CALENDAR_TAB,
-  closeCalendar,
   GRAPH_TAB,
-  showCalendar,
   notify,
-  openCustomers,
   openDailyNote,
   openTasks,
   openLink,
@@ -55,7 +44,7 @@ const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)]
 
 const tabInFront = () => {
   const { view, file, active } = app.get();
-  return view === "graph" ? GRAPH_TAB : view === "calendar" ? CALENDAR_TAB : view === "file" ? file : active;
+  return view === "graph" ? GRAPH_TAB : view === "file" ? file : active;
 };
 
 /** Editor commands need an open note; say so instead of failing silently. */
@@ -164,7 +153,6 @@ export function registerAllCommands(): void {
       keys: "Mod-g",
       run: () => (app.get().view === "graph" ? closeGraph() : showGraph()),
     },
-    { id: "calendar.open", title: "Calendar: open", keys: "Mod-Shift-l", run: () => showCalendar() },
     { id: "tab.next", title: "Next tab", keys: isMac ? "Ctrl-Tab" : "Mod-Tab", run: () => stepTab(1) },
     { id: "tab.previous", title: "Previous tab", keys: isMac ? "Ctrl-Shift-Tab" : "Mod-Shift-Tab", run: () => stepTab(-1) },
     {
@@ -178,40 +166,8 @@ export function registerAllCommands(): void {
         app.set({ settings });
       },
     },
-    {
-      id: "ai.open",
-      title: "Assistant: show or hide",
-      keys: "Mod-j",
-      run: () => app.set((s) => ({ panel: s.panel?.kind === "ai" ? null : { kind: "ai" } })),
-    },
-    { id: "ai.new", title: "Assistant: new chat",
-      slash: "clear", run: newChat,
-    },
-    {
-      id: "ai.compact",
-      title: "Assistant: compact this conversation",
-      slash: "compact",
-      takes: "what to keep, what to drop",
-      run: (a) => {
-        app.set({ panel: { kind: "ai" } });
-        return compactChat(String(a.note ?? a.text ?? ""));
-      },
-    },
-    {
-      id: "ai.context",
-      title: "Assistant: what is using the context",
-      slash: "context",
-      run: () => {
-        app.set({ panel: { kind: "ai" } });
-        chat.set((s) => ({ detail: !s.detail }));
-      }, },
-    { id: "teams.open", title: "Team sync…", run: () => app.set({ settings: "team" }) },
     { id: "window.new", title: "New window", keys: "Mod-Shift-n", run: () => newWindow().catch((e) => notify(e instanceof Error ? e.message : String(e))) },
     { id: "onboarding.open", title: "Lokus: run the setup again", run: () => void import("../features/onboarding/onboarding").then((o) => o.onboarding.set({ open: true })) },
-    { id: "noticed.open", title: "Assistant: what it noticed", keys: "Mod-Shift-i", run: () => void import("../features/noticed/noticed").then((n) => n.noticed.set({ open: true })) },
-    { id: "noticed.check", title: "Assistant: look for things now", run: () => import("../features/noticed/noticed").then((n) => n.check("The user asked you to look now.")) },
-    { id: "updates.check", title: "Lokus: check for updates", run: () => void import("../features/updates/updates").then((u) => u.check(true)) },
-    { id: "news.open", title: "Lokus: what’s new", run: () => void import("../features/updates/updates").then((u) => u.readNews("all")) },
     {
       id: "vault.examples",
       title: "Add example notes to this vault",
@@ -244,9 +200,8 @@ export function registerAllCommands(): void {
       keys: "Mod-w",
       run: (a) => {
         const { active, view, file, tabs } = app.get();
-        if (typeof a.path === "string") return !here(a) || !tabs.includes(a.path) ? undefined : a.path === GRAPH_TAB ? closeGraph() : a.path === CALENDAR_TAB ? closeCalendar() : closeTab(a.path);
+        if (typeof a.path === "string") return !here(a) || !tabs.includes(a.path) ? undefined : a.path === GRAPH_TAB ? closeGraph() : closeTab(a.path);
         if (view === "graph") return closeGraph();
-        if (view === "calendar") return closeCalendar();
         if (view === "file" && file) return closeTab(file);
         if (active) return closeTab(active);
         if (!isMainWindow()) closeWindow();
@@ -292,61 +247,11 @@ export function registerAllCommands(): void {
       },
     },
     { id: "database.off", title: "Database: hide the view", run: () => editor().setProperty("view", null) },
-    { id: "customers.open", title: "Customers: open the list", keys: "Mod-Shift-c", run: () => openCustomers() },
     { id: "tasks.open", title: "Tasks: open the board", keys: "Mod-Shift-t", run: () => openTasks() },
-    { id: "profile.open", title: "Your profile: name and picture", run: () => app.set({ settings: "profile" }) },
-    { id: "customers.mark", title: "Customers: make this note a customer", run: () => editor().setProperty("type", "customer") },
-    ...analyticsCommands(notify),
-    ...(accountsAvailable
-      ? [
-          { id: "account.signIn", title: "Sign in…", run: () => app.set({ accountDialog: true }) },
-          {
-            id: "account.signOut",
-            title: "Sign out",
-            run: async () => {
-              await signOut();
-              identify(null);
-              app.set({ account: null });
-            },
-          },
-        ]
-      : []),
-
     // For scripts and `lokus app <id>`: drive the live app like a user would.
-    { id: "ai.ask", title: "Ask the assistant", hidden: true, run: async (a) => {
-        app.set({ panel: { kind: "ai" } });
-        await ask(String(a.text ?? ""));
-        return chat.get().items;
-      } },
-    { id: "ai.answer", title: "Allow or decline a change", hidden: true, run: (a) => {
-        const waiting = chat.get().items.find((i) => i.kind === "tool" && i.status === "asking");
-        if (waiting?.kind === "tool") {
-          if (a.all === true) answerAll(waiting.id);
-          else answer(waiting.id, a.allow !== false);
-        }
-        return Boolean(waiting);
-      } },
-    { id: "ai.configure", title: "Change assistant settings", hidden: true, run: async (a) => {
-        await changeAiConfig(a, "", (await aiSettings()).config);
-        return (await aiSettings()).config;
-      } },
-    { id: "ai.settings", title: "Assistant settings", hidden: true, run: () => aiSettings() },
-    { id: "ai.state", title: "Assistant conversation", hidden: true, run: () => chat.get() },
-    { id: "sync.connect", title: "Connect sync", hidden: true, run: (a) => connectSync(String(a.server), String(a.workspace), a.token ? String(a.token) : null) },
-    { id: "sync.disconnect", title: "Disconnect sync", hidden: true, run: () => disconnectSync() },
-    {
-      id: "ai.attach",
-      title: "Assistant: ask about the open note or file",
-      run: (a) => {
-        const { view, file, active } = app.get();
-        const path = typeof a.path === "string" ? a.path : view === "file" ? file : active;
-        if (path && here(a)) attachToChat(path);
-      },
-    },
     { id: "note.followBeside", title: "Follow link in a new tab", hidden: true, run: async (a) => {
         if (here(a)) await openLink(String(a.target), true);
       } },
-    { id: "ai.detach", title: "Assistant: take a file off the message", hidden: true, run: (a) => detach(String(a.path)) },
     { id: "clipboard.copy", title: "Copy text", hidden: true, run: (a) => navigator.clipboard.writeText(String(a.text ?? "")).then(() => notify("Copied")) },
     { id: "editor.insert", title: "Insert text into the note", hidden: true, run(a) {
         editor().insert(String(a.text ?? ""));

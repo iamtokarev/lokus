@@ -1,29 +1,24 @@
 /** @part-of ui.tasks */
 import { useEffect, useRef, useState } from "react";
 
-import { accessToken } from "../../bridge/auth";
-import { relay } from "../../bridge/sync";
 import { Icon, type IconName } from "../../shell/Icon";
 import { useStore } from "../../shell/store";
 import { app, deleteEntry, openTasks, save } from "../../shell/workspace";
-import { Field } from "../customers/parts";
-import { Face } from "../profile/Profile";
-import { fromEmail, useProfiles } from "../profile/profiles";
+import { Face } from "./parts";
 import { dueText, loadAssignees, PRIORITIES, STATUSES, statusName } from "./data";
 import { Priority } from "./TasksBoard";
 
 interface Props {
   properties: Record<string, string>;
   onProperty(key: string, value: string | null): void;
-  onOpen(path: string): void;
 }
 
 const cap = (word: string) => word.replace(/^./, (c) => c.toUpperCase());
 
 function Row({ icon, name, children }: { icon: IconName; name: string; children: React.ReactNode }) {
   return (
-    <div className="cust-detail">
-      <span className="cust-detail-name">
+    <div className="prop-detail">
+      <span className="prop-detail-name">
         <Icon name={icon} size={14} />
         {name}
       </span>
@@ -32,7 +27,7 @@ function Row({ icon, name, children }: { icon: IconName; name: string; children:
   );
 }
 
-/** Whose the task is: shown as a person, chosen from the people the team already works with. */
+/** Whose the task is: chosen from the names already given tasks, or typed. */
 function Assignee({ value, onChange, compact = false, disabled = false }: { value: string; onChange(next: string | null): void; compact?: boolean; disabled?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -48,30 +43,9 @@ function Assignee({ value, onChange, compact = false, disabled = false }: { valu
   };
   const [people, setPeople] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
-  const me = useStore(app, (s) => s.account?.email ?? null);
-  const sync = useStore(app, (s) => s.sync);
-  const profiles = useProfiles();
   useEffect(() => {
-    if (!open) return;
-    // Someone is offered by the name they chose in their profile, else one made from their email.
-    const named = (email: string) => profiles[email.toLowerCase()]?.name ?? fromEmail(email);
-    void (async () => {
-      const known = await loadAssignees(me ? named(me) : null);
-      // Everyone in the workspace can be given a task, whether or not they have had one before.
-      let team: string[] = [];
-      if (sync.server && sync.workspace) {
-        const token = await accessToken().catch(() => null);
-        if (token) {
-          team = await relay<{ email: string | null }[]>(sync.server, token, "GET", `/v1/workspaces/${sync.workspace}/members`).then(
-            (members) => members.flatMap((m) => (m.email ? [named(m.email)] : [])),
-            () => [],
-          );
-        }
-      }
-      const chosen = Object.values(profiles).map((p) => p.name);
-      setPeople([...new Set([...chosen, ...team, ...known])].sort((a, b) => a.localeCompare(b)));
-    })();
-  }, [open, me, sync.server, sync.workspace, profiles]);
+    if (open) void loadAssignees().then(setPeople);
+  }, [open]);
   const pick = (name: string | null) => {
     onChange(name);
     setOpen(false);
@@ -81,18 +55,18 @@ function Assignee({ value, onChange, compact = false, disabled = false }: { valu
   const q = typed.trim().toLowerCase();
   const shown = people.filter((p) => !q || p.toLowerCase().includes(q));
   return (
-    <span className="cust-menu-at task-pick">
-      <button ref={trigger} className={compact ? "task-set" : "cust-value"} disabled={disabled} aria-label={compact ? `Assignee: ${value || "nobody"}` : "Assignee"} aria-expanded={open} title="Change who this is assigned to" onClick={() => setOpen((o) => !o)}>
-        {value ? <Face name={value} /> : compact ? <Icon name="person" size={13} /> : <span className="cust-none">Nobody yet</span>}
+    <span className="prop-menu-at task-pick">
+      <button ref={trigger} className={compact ? "task-set" : "prop-value"} disabled={disabled} aria-label={compact ? `Assignee: ${value || "nobody"}` : "Assignee"} aria-expanded={open} title="Change who this is assigned to" onClick={() => setOpen((o) => !o)}>
+        {value ? <Face name={value} /> : compact ? <Icon name="person" size={13} /> : <span className="prop-none">Nobody yet</span>}
       </button>
       {open && (
         <>
-          <div className="cust-shade" onClick={() => setOpen(false)} />
-          <div className="cust-menu left" style={at} onKeyDown={(e) => {
+          <div className="prop-shade" onClick={() => setOpen(false)} />
+          <div className="prop-menu left" style={at} onKeyDown={(e) => {
             if (e.key === "Escape") { e.stopPropagation(); setOpen(false); trigger.current?.focus(); }
           }}>
             <input
-              className="cust-input"
+              className="prop-input"
               autoFocus
               placeholder="Find or type a name"
               aria-label="Assign to"
@@ -148,19 +122,19 @@ function Due({ value, late, onChange }: { value: string; late: boolean; onChange
   const days = shown ? Math.ceil((new Date(`${value}T00:00:00`).getTime() - Date.now()) / 86_400_000) : null;
   return (
     <span className="task-date">
-      <label className={`cust-value${late ? " late" : ""}`} title="Change the due date">
+      <label className={`prop-value${late ? " late" : ""}`} title="Change the due date">
         {shown ? (
           <>
             {new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
             {days !== null && <em>{days === 0 ? "today" : days === 1 ? "tomorrow" : days > 1 ? `in ${days} days` : `${-days} ${days === -1 ? "day" : "days"} ago`}</em>}
           </>
         ) : (
-          <span className="cust-none">No date</span>
+          <span className="prop-none">No date</span>
         )}
         <input type="date" aria-label="Due date" value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ""} onChange={(e) => onChange(e.target.value || null)} />
       </label>
       {value && (
-        <button className="cust-more shown" title="Remove the due date" onClick={() => onChange(null)}>
+        <button className="prop-more shown" title="Remove the due date" onClick={() => onChange(null)}>
           <Icon name="close" size={12} />
         </button>
       )}
@@ -258,30 +232,28 @@ export function SetDue({ value, late, disabled, onChange }: { value: string; lat
 
 /**
  * What sits between a task's title and its text: where it stands, how much it matters, whose it
- * is, who it is for and when it is due. Each is a property of the note, changed in place.
+ * is and when it is due. Each is a property of the note, changed in place.
  */
-export default function TaskProfile({ properties, onProperty, onOpen }: Props) {
+export default function TaskProfile({ properties, onProperty }: Props) {
   const path = useStore(app, (s) => s.active);
-  const readOnly = useStore(app, (s) => s.sync.role === "viewer");
   const status = (properties.status ?? "").toLowerCase();
   const priority = (properties.priority ?? "").toLowerCase();
   const statuses = STATUSES.includes(status) || !status ? STATUSES : [status, ...STATUSES];
   const due = dueText(properties.due ?? "");
-  const set = (key: string) => (next: string) => onProperty(key, next.trim() || null);
   return (
-    <div className="cust">
+    <div className="props-page">
       <div className="task-profile-actions">
         <button className="task-back" onClick={() => void openTasks()}>
           <Icon name="left" size={14} />
           Back to the board
         </button>
         <SaveFeedback path={path} />
-        <button className="link" disabled={readOnly} onClick={() => path && void deleteEntry(path)}>Move task to trash</button>
+        <button className="link" onClick={() => path && void deleteEntry(path)}>Move task to trash</button>
       </div>
-      <fieldset className="cust-props task-profile-fields" disabled={readOnly}>
+      <fieldset className="prop-props task-profile-fields">
         <Row icon="activity" name="Status">
-          <label className="cust-pick">
-            <span className="cust-health">
+          <label className="prop-pick">
+            <span className="prop-health">
               <span className={`task-dot ${status}`} />
               {statusName(status)}
             </span>
@@ -297,10 +269,10 @@ export default function TaskProfile({ properties, onProperty, onOpen }: Props) {
           </label>
         </Row>
         <Row icon="sliders" name="Priority">
-          <label className="cust-pick">
-            <span className="cust-health">
+          <label className="prop-pick">
+            <span className="prop-health">
               <Priority level={priority} />
-              {priority ? cap(priority) : <span className="cust-none">Not set</span>}
+              {priority ? cap(priority) : <span className="prop-none">Not set</span>}
             </span>
             <Icon name="down" size={12} />
             <select aria-label="Priority" value={priority} onChange={(e) => onProperty("priority", e.target.value || null)}>
@@ -315,15 +287,6 @@ export default function TaskProfile({ properties, onProperty, onOpen }: Props) {
         </Row>
         <Row icon="person" name="Assignee">
           <Assignee value={properties.assignee ?? ""} onChange={(next) => onProperty("assignee", next)} />
-        </Row>
-        <Row icon="customers" name="Customer">
-          {properties.customer ? (
-            <button className="cust-value" title="Open this customer" onClick={() => onOpen(`customers/${properties.customer}.md`)}>
-              <span className="cust-chip">{properties.customer}</span>
-            </button>
-          ) : (
-            <Field label="customer" value="" onChange={set("customer")} />
-          )}
         </Row>
         <Row icon="calendar" name="Due">
           <Due value={properties.due ?? ""} late={Boolean(due?.late) && status !== "done"} onChange={(next) => onProperty("due", next)} />
@@ -345,7 +308,7 @@ export default function TaskProfile({ properties, onProperty, onOpen }: Props) {
           </Row>
         )}
       </fieldset>
-      <h3 className="cust-notes">Notes</h3>
+      <h3 className="prop-notes">Notes</h3>
     </div>
   );
 }

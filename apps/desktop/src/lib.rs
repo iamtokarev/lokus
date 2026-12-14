@@ -3,16 +3,11 @@
 //! everything else to `lokus-core`. No feature logic belongs here.
 //! The same code starts the app on desktop and, through `run`, on phones.
 
-mod account;
-mod ai;
-mod background;
-mod calendar;
+mod app;
 #[cfg(all(debug_assertions, desktop))]
 mod dev_channel;
 #[cfg(desktop)]
 mod menus;
-mod sync;
-mod updates;
 mod vaults;
 mod windows;
 
@@ -78,12 +73,9 @@ pub fn open_vault(app: &AppHandle, path: &str, root: Option<&str>) -> Result<Val
         if let Ok(mut index) = indexer.index() {
             let _ = index.update(&paths);
         }
-        emitter.state::<sync::Sync>().changed();
         let _ = emitter.emit("vault:changed", paths);
     })
     .map_err(|e| error_value(&e))?;
-    // The target is ready and still owns the expected root. Failed opens leave sync running.
-    sync::stop_for(app);
     *open = Some(OpenVault {
         core: core.clone(),
         _watch: handle,
@@ -109,7 +101,6 @@ pub fn open_vault(app: &AppHandle, path: &str, root: Option<&str>) -> Result<Val
         let _ = std::fs::write(file, vault.root().to_string_lossy().as_bytes());
     }
     vaults::remember(app, vault.root());
-    ai::opened(app, vault);
     let _ = app.emit("vault:opened", &info);
     Ok(info)
 }
@@ -176,12 +167,11 @@ fn vault_open(app: AppHandle, path: String, root: Option<String>) -> Result<Valu
 }
 
 /// The folder notes are kept in when someone does not want to choose one: Documents, Lokus.
-/// With `open` it is made if need be and opened; without, only its place is told, and whether
-/// it is `free`: not there yet, or holding no file (`vault::own`, and no setup page). A `name`
-/// asks for a folder of that name instead, for a team's workspace.
+/// With `open` it is made if need be and opened; without, only its place is told. A `name`
+/// asks for a folder of that name in Documents instead, for another workspace.
 #[tauri::command(async)]
 fn vault_default(app: AppHandle, open: bool, name: Option<String>) -> Result<Value, Value> {
-    // A workspace's name is whatever its owner typed; only what is safe as a folder is kept.
+    // Only what is safe as a folder name is kept of what was typed.
     let named: String = name
         .unwrap_or_default()
         .chars()
@@ -195,45 +185,13 @@ fn vault_default(app: AppHandle, open: bool, name: Option<String>) -> Result<Val
         .map_err(|e| json!({ "code": "io", "message": format!("Could not find your Documents folder: {e}") }))?
         .join(if named.is_empty() { "Lokus" } else { named });
     if !open {
-        // A folder nobody has open is given to a team only when nothing at all is in it: a
-        // setup page there may have been written in.
-        let free = lokus_core::vault::own(&folder, 1).count == 0
-            && !lokus_core::vault::SETUP_PAGES
-                .iter()
-                .any(|(page, _)| folder.join(page).exists());
-        // As the disk spells it, which is how a folder's sync is remembered: "sales" and "Sales"
-        // are one folder on a Mac.
         let root = folder.canonicalize().unwrap_or(folder);
-        return Ok(json!({ "root": root, "free": free }));
+        return Ok(json!({ "root": root }));
     }
     std::fs::create_dir_all(&folder).map_err(
         |e| json!({ "code": "io", "message": format!("Could not make {}: {e}", folder.display()) }),
     )?;
     open_vault(&app, &folder.to_string_lossy(), None)
-}
-
-/// What of the person's own a folder holds, which joining a team in it would give to the
-/// team: every file that is not hidden, notes or not, less the pages the app makes,
-/// untouched. Counted up to a ceiling (`more` says it was reached), with a `mark` that is
-/// the same when asked again only if the folder still holds the same things, and the file's
-/// name when there is one.
-#[tauri::command(async)]
-fn vault_own(root: String) -> Value {
-    let own = lokus_core::vault::own(
-        std::path::Path::new(&root),
-        lokus_core::vault::OWN_FILES_CAP,
-    );
-    json!(own)
-}
-
-/// Make a folder and put it on the workspace list without opening it: a team that arrives
-/// gets its folder, and the folder on screen stays the one the person chose.
-#[tauri::command(async)]
-fn vault_make(app: AppHandle, root: String) -> Result<(), Value> {
-    std::fs::create_dir_all(&root)
-        .map_err(|e| json!({ "code": "io", "message": format!("Could not make {root}: {e}") }))?;
-    vaults::remember(&app, std::path::Path::new(&root));
-    Ok(())
 }
 
 /// The vault that is open, reopening the last one on first call.
@@ -291,66 +249,19 @@ macro_rules! commands {
         tauri::generate_handler![
             core_run,
             file_reveal,
-            calendar::calendar_run,
-            calendar::calendar_sync,
             vault_open,
             vault_current,
-            sync::sync_connect,
-            sync::sync_disconnect,
-            sync::sync_bound,
-            sync::sync_team,
-            sync::sync_keep,
-            sync::sync_forget,
-            sync::sync_token,
-            sync::sync_status,
-            sync::sync_doc,
-            sync::sync_rename,
-            sync::sync_local,
-            sync::sync_awareness,
-            sync::relay_call,
-            account::account_browser_login,
-            account::account_kept,
-            account::account_keep,
-            ai::ai_settings,
-            ai::ai_settings_change,
-            ai::ai_secret_set,
-            ai::ai_models,
-            ai::ai_connectors,
-            ai::ai_mcp_check,
-            ai::ai_mcp_token_save,
-            ai::ai_mcp_login,
-            ai::ai_mcp_logout,
-            ai::ai_open_disk_access,
-            ai::ai_chatgpt_login,
-            ai::ai_chatgpt_logout,
-            ai::ai_send,
-            ai::ai_compact,
-            ai::ai_stop,
-            ai::ai_helpers,
-            ai::ai_helper_stop,
-            ai::ai_say,
-            ai::ai_approve,
-            ai::ai_act_done,
-            updates::update_check,
-            updates::update_install,
-            updates::update_restart,
-            updates::app_about,
-            updates::open_web,
-            updates::app_place,
-            updates::app_quit,
+            vault_default,
+            app::app_about,
+            app::open_web,
+            app::app_quit,
             windows::window_new,
             #[cfg(desktop)]
             menus::menu_commands,
             #[cfg(desktop)]
             menus::menu_enabled,
-            vault_default,
-            vault_own,
-            vault_make,
             vaults::vault_list,
             vaults::vault_forget,
-            background::background_get,
-            background::background_set,
-            background::background_count,
             $($extra),*
         ]
     };
@@ -358,16 +269,9 @@ macro_rules! commands {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Before anything makes a secure connection: see `lokus_sync::client::secure`.
-    lokus_sync::client::secure();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(updates::Updates::default())
         .manage(Shell::default())
-        .manage(sync::Sync::default())
-        .manage(ai::Ai::default())
-        .manage(background::Background::default())
         .register_uri_scheme_protocol("lokus-plugin", |ctx, request| {
             plugin_file(ctx.app_handle(), request.uri().path())
         });
@@ -384,23 +288,13 @@ pub fn run() {
         .invoke_handler(commands!(dev_channel::dev_reply))
         .setup(|app| {
             dev_channel::start(app.handle().clone());
-            background::start(app.handle());
-            calendar::start(app.handle());
-            ai::hand_on(app.handle(), &vaults::here(app.handle()));
             Ok(())
         });
 
     #[cfg(not(all(debug_assertions, desktop)))]
-    let builder = builder.invoke_handler(commands!()).setup(|app| {
-        background::start(app.handle());
-        calendar::start(app.handle());
-        // Connections from before they belonged to a workspace go to every workspace here.
-        ai::hand_on(app.handle(), &vaults::here(app.handle()));
-        Ok(())
-    });
+    let builder = builder.invoke_handler(commands!());
 
     builder
-        .build(tauri::generate_context!())
-        .expect("failed to start Lokus")
-        .run(|app, event| background::on_event(app, &event));
+        .run(tauri::generate_context!())
+        .expect("failed to start Lokus");
 }

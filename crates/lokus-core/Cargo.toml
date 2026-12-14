@@ -17,7 +17,6 @@ notify = "8"
 regex = "1"
 rusqlite.workspace = true
 pdf-extract = "0.9"
-printpdf = "0.7"
 
 [dev-dependencies]
 tempfile = "3"

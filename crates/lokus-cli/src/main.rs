@@ -4,8 +4,6 @@
 //!
 //! Output is JSON on stdout; errors are JSON on stderr with exit code 1.
 
-mod publish;
-
 use std::process::ExitCode;
 
 use lokus_core::error::ErrorBody;
@@ -16,24 +14,6 @@ const USAGE: &str = "usage:
   lokus <command> [--vault DIR] [key=value ...] [--json '{...}']
   lokus app <command> [key=value ...]     (talks to the running dev app)
   lokus commands.list                     (every core command)
-  lokus calendar.commands                 (every calendar command; they reach Google Calendar)
-  lokus calendar.<command> [--vault DIR] [key=value ...]
-  lokus sync --vault DIR server=URL workspace=ID token=TOKEN
-                                          (keep a folder in sync with a relay; prints what it does)
-  lokus ai --vault DIR q=QUESTION [provider=anthropic|openai|chatgpt] [model=ID] [base_url=URL]
-           [approve=true] [mcp=URL] [login=true] [web=SERVER token=TOKEN] [chat=ID]
-                                          (ask the assistant; the key comes from the keychain, or
-                                          ANTHROPIC_API_KEY / OPENAI_API_KEY; `web` is the Lokus server
-                                          web searches go through, `chat` the conversation helpers file under)
-  lokus imessage [chat=WHO] [search=TEXT] [limit=N]
-                                          (what the assistant reads from Messages on this Mac)
-
-  lokus release version=V server=URL darwin-aarch64=URL [more builds…]
-                                          (publish a version people update to; checks every signature first)
-  lokus release.pull version=V server=URL (stop offering a version)
-  lokus release.list server=URL
-  lokus news file=news/NAME.md server=URL (publish or correct a post in What is new)
-  lokus news.remove id=NAME server=URL    (these four need LOKUS_PUBLISH_KEY)
 
 The vault defaults to $LOKUS_VAULT, then the current directory.
 Values are parsed as JSON when possible, otherwise taken as text.";
@@ -53,33 +33,6 @@ fn main() -> ExitCode {
         Err(message) => return fail(json!({ "code": "usage", "message": message })),
     };
 
-    if !in_app && parsed.command == "sync" {
-        return sync(&parsed);
-    }
-    if !in_app
-        && matches!(
-            parsed.command.as_str(),
-            "release" | "release.pull" | "release.list" | "news" | "news.remove"
-        )
-    {
-        return publish(&parsed);
-    }
-    if !in_app && parsed.command == "ai" {
-        return ai(&parsed);
-    }
-    if !in_app && parsed.command.starts_with("calendar.") {
-        return calendar(&parsed);
-    }
-    // What the assistant's Messages tool returns, with no model in between.
-    if !in_app && parsed.command == "imessage" {
-        return match lokus_ai::imessage::call(&parsed.args) {
-            Ok(text) => {
-                println!("{text}");
-                ExitCode::SUCCESS
-            }
-            Err(message) => fail(json!({ "code": "no_access", "message": message })),
-        };
-    }
     let result = if in_app {
         run_in_app(&parsed)
     } else {
@@ -100,97 +53,6 @@ fn main() -> ExitCode {
             } else {
                 ExitCode::SUCCESS
             }
-        }
-        Err(body) => fail(body),
-    }
-}
-
-/// Where the calendar's local copy is kept: beside the app's own settings, or where
-/// `LOKUS_CALENDAR_DIR` says (the scripted flow gives every made-up person their own).
-fn calendar_dir() -> std::path::PathBuf {
-    if let Some(dir) = std::env::var_os("LOKUS_CALENDAR_DIR").filter(|d| !d.is_empty()) {
-        return dir.into();
-    }
-    // The same place the app keeps this person's other settings.
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .map(std::path::PathBuf::from)
-            .unwrap_or_default()
-    };
-    let base = if cfg!(target_os = "macos") {
-        var("HOME").join("Library/Application Support")
-    } else if cfg!(windows) {
-        var("APPDATA")
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(Into::into)
-            .unwrap_or_else(|| var("HOME").join(".config"))
-    };
-    base.join("io.lokus.app")
-}
-
-/// A calendar command: these reach the providers, so they are not core commands.
-fn calendar(p: &Parsed) -> ExitCode {
-    if p.command == "calendar.commands" {
-        let list: Vec<Value> = lokus_calendar::COMMANDS
-            .iter()
-            .map(|c| json!({ "name": c.name, "about": c.about, "writes": c.writes,
-                "args": c.args.iter().map(|(n, k, a)| json!({ "name": n, "type": k, "about": a })).collect::<Vec<_>>() }))
-            .collect();
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&list).unwrap_or_default()
-        );
-        return ExitCode::SUCCESS;
-    }
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(e) => return fail(json!({ "code": "io", "message": e.to_string() })),
-    };
-    let root = p.vault.as_ref().map(std::path::PathBuf::from);
-    // The address to open is printed; the command goes on once the person has signed in.
-    let show = |url: &str| println!("{}", json!({ "type": "sign_in", "url": url }));
-    let done = runtime.block_on(lokus_calendar::run(
-        &calendar_dir(),
-        root.as_deref(),
-        &p.command,
-        &p.args,
-        &show,
-    ));
-    match done {
-        Ok(value) => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&value).unwrap_or_default()
-            );
-            ExitCode::SUCCESS
-        }
-        Err(e) => fail(e.body()),
-    }
-}
-
-/// Publish the app's own releases and news to a relay.
-fn publish(p: &Parsed) -> ExitCode {
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(e) => return fail(json!({ "code": "io", "message": e.to_string() })),
-    };
-    let outcome = runtime.block_on(async {
-        match p.command.as_str() {
-            "release" => publish::release(&p.args).await,
-            "release.pull" => publish::pull(&p.args).await,
-            "release.list" => publish::list(&p.args).await,
-            "news" => publish::news(&p.args).await,
-            _ => publish::unpost(&p.args).await,
-        }
-    });
-    match outcome {
-        Ok(value) => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&value).unwrap_or_default()
-            );
-            ExitCode::SUCCESS
         }
         Err(body) => fail(body),
     }
@@ -305,145 +167,6 @@ fn run_in_app(p: &Parsed) -> Result<Value, Value> {
         Ok(reply["value"].clone())
     } else {
         Err(reply["error"].clone())
-    }
-}
-
-/// Keep a vault in sync until interrupted. One JSON object per line on stdout.
-fn sync(p: &Parsed) -> ExitCode {
-    let arg = |name: &str| p.args[name].as_str().map(str::to_string);
-    let (Some(server), Some(workspace), Some(token)) =
-        (arg("server"), arg("workspace"), arg("token"))
-    else {
-        return fail(
-            json!({ "code": "usage", "message": "sync needs server=, workspace= and token=" }),
-        );
-    };
-    let root = p
-        .vault
-        .clone()
-        .or_else(|| std::env::var("LOKUS_VAULT").ok())
-        .unwrap_or_else(|| ".".to_string());
-    let vault = match lokus_core::Vault::open(&root) {
-        Ok(vault) => vault,
-        Err(e) => return fail(error_json(&e)),
-    };
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(e) => return fail(json!({ "code": "io", "message": e.to_string() })),
-    };
-    let config = lokus_sync::client::Config {
-        server,
-        workspace,
-        token: lokus_sync::client::Token::new(token),
-    };
-    let outcome = runtime.block_on(lokus_sync::client::run(vault, config, |event| {
-        println!("{event}");
-        // Nothing here renews a token: one the relay will not take ends the command.
-        if event["event"] == "signin" {
-            eprintln!("{}", json!({ "code": "sync", "message": event["reason"] }));
-            std::process::exit(1);
-        }
-    }));
-    match outcome {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => fail(json!({ "code": "sync", "message": e.to_string() })),
-    }
-}
-
-/// Ask the assistant one question. Events are JSON lines on stdout; the last
-/// line is the outcome. Changes to notes are refused unless `approve=true`.
-fn ai(p: &Parsed) -> ExitCode {
-    let arg = |name: &str| p.args[name].as_str().map(str::to_string);
-    let Some(question) = arg("q") else {
-        return fail(json!({ "code": "usage", "message": "ai needs q=\"your question\"" }));
-    };
-    let root = p
-        .vault
-        .clone()
-        .or_else(|| std::env::var("LOKUS_VAULT").ok())
-        .unwrap_or_else(|| ".".to_string());
-    let core = match Core::open(&root) {
-        Ok(core) => core,
-        Err(e) => return fail(error_json(&e)),
-    };
-    if let Err(e) = core.index().and_then(|mut i| i.refresh()) {
-        return fail(error_json(&e));
-    }
-    let provider = match arg("provider").as_deref() {
-        Some("openai") => lokus_ai::Provider::OpenAi,
-        Some("chatgpt") => lokus_ai::Provider::ChatGpt,
-        _ => lokus_ai::Provider::Anthropic,
-    };
-    let config = lokus_ai::Config {
-        provider,
-        model: arg("model").unwrap_or_default(),
-        base_url: arg("base_url").unwrap_or_default(),
-        auto_approve: p.args["approve"] == true,
-        mcp: arg("mcp")
-            .map(|url| lokus_ai::McpServer {
-                name: "cli".into(),
-                url,
-                enabled: true,
-                keys: String::new(),
-            })
-            .into_iter()
-            .collect(),
-        apis: Vec::new(),
-        workspaces: Default::default(),
-    };
-    let request = lokus_ai::Request {
-        config,
-        messages: vec![json!({ "role": "user", "content": question })],
-        core: Some(std::sync::Arc::new(core)),
-        extra_servers: Vec::new(),
-        briefing: String::new(),
-        app: None,
-        used: 0,
-        unattended: false,
-        web: arg("web").map(|server| lokus_ai::web::Web {
-            server,
-            token: arg("token").unwrap_or_default(),
-        }),
-        chat: arg("chat"),
-        helper: None,
-        local: lokus_calendar::Store::exists(&calendar_dir()).then(|| {
-            lokus_calendar::assistant(calendar_dir(), p.vault.as_ref().map(Into::into), |_| ())
-        }),
-    };
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(e) => return fail(json!({ "code": "io", "message": e.to_string() })),
-    };
-    // `login=true`: sign in to the tool server first. The address to open is printed.
-    if p.args["login"] == true && provider == lokus_ai::Provider::ChatGpt {
-        let show = |url: &str| println!("{}", json!({ "type": "sign_in", "url": url }));
-        if let Err(e) = runtime.block_on(lokus_ai::chatgpt::login(show)) {
-            return fail(e.body());
-        }
-    }
-    if p.args["login"] == true {
-        for server in &request.config.mcp {
-            let show = |url: &str| println!("{}", json!({ "type": "sign_in", "url": url }));
-            if let Err(e) = runtime.block_on(lokus_ai::mcp_login::login(server, show)) {
-                return fail(e.body());
-            }
-        }
-    }
-    // Nobody is there to ask, so anything that needs a yes gets a no.
-    let refuse: lokus_ai::Approver = std::sync::Arc::new(|_| {
-        let (answer, wait) = tokio::sync::oneshot::channel();
-        let _ = answer.send(false);
-        wait
-    });
-    let print: lokus_ai::Emitter = std::sync::Arc::new(|event: lokus_ai::Event| {
-        println!("{}", serde_json::to_string(&event).unwrap_or_default());
-    });
-    match runtime.block_on(lokus_ai::send(request, print, refuse)) {
-        Ok(outcome) => {
-            println!("{}", serde_json::to_string(&outcome).unwrap_or_default());
-            ExitCode::SUCCESS
-        }
-        Err(e) => fail(e.body()),
     }
 }
 

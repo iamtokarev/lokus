@@ -74,30 +74,8 @@ const GO: &[Item] = &[
         "Tasks",
         Some("CmdOrCtrl+Shift+T"),
     ),
-    item(
-        "calendar.open",
-        "workspace",
-        "Calendar",
-        Some("CmdOrCtrl+Shift+L"),
-    ),
-    item(
-        "customers.open",
-        "workspace",
-        "Customers",
-        Some("CmdOrCtrl+Shift+C"),
-    ),
-    item(
-        "noticed.open",
-        "workspace",
-        "Noticed",
-        Some("CmdOrCtrl+Shift+I"),
-    ),
 ];
-const HELP: &[Item] = &[
-    item("news.open", "app", "What’s New", None),
-    item("updates.check", "app", "Check for Updates…", None),
-    item("onboarding.open", "app", "Run the Setup Again", None),
-];
+const HELP: &[Item] = &[item("onboarding.open", "app", "Run the Setup Again", None)];
 const FORMAT: &[Item] = &[
     item("editor.toggleBold", "editor", "Bold", Some("CmdOrCtrl+B")),
     item(
@@ -159,12 +137,6 @@ const VIEW: &[Item] = &[
         "workspace",
         "Show or Hide Sidebar",
         Some("CmdOrCtrl+Backslash"),
-    ),
-    item(
-        "ai.open",
-        "workspace",
-        "Show or Hide Assistant",
-        Some("CmdOrCtrl+J"),
     ),
     item(
         "graph.toggle",
@@ -250,7 +222,7 @@ pub fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
     let id = event.id().as_ref();
     match id {
         "close-window" => crate::windows::close_front(app),
-        "quit" => crate::background::quit_or_put_away(app),
+        "quit" => app.exit(0),
         _ if menu_commands().iter().any(|item| item.id == id) => {
             if let Some(front) = crate::windows::focused(app) {
                 let _ = app.emit_to(front.label(), "menu:command", id);

@@ -1,5 +1,4 @@
 /** @part-of ui.shell */
-import { describe, track } from "../bridge/analytics";
 import { createStore } from "./store";
 
 /** Choices that belong to this device, not to a vault. */
@@ -19,8 +18,8 @@ export interface Preferences {
   density: "roomy" | "regular" | "compact";
   /** How much is shown about each thing: only what matters, or all there is. */
   detail: "essentials" | "balanced" | "everything";
-  /** What is on screen when Lokus opens: only the page, the page and sidebar, or the assistant too. */
-  layout: "focused" | "standard" | "everything";
+  /** What is on screen when Lokus opens: only the page, or the page and the sidebar. */
+  layout: "focused" | "standard";
 }
 
 const KEY = "lokus.preferences";
@@ -62,10 +61,6 @@ export function setPreference<K extends keyof Preferences>(key: K, value: Prefer
   preferences.set({ [key]: value } as Partial<Preferences>);
   localStorage.setItem(KEY, JSON.stringify(preferences.get()));
   apply();
-  if (key !== "customFont") {
-    track("preference_changed", { key, value: String(value) });
-    describe({ [key]: String(value) });
-  }
 }
 
 apply();

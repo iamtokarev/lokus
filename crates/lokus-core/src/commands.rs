@@ -148,12 +148,6 @@ pub const COMMANDS: &[CommandSpec] = &[
         Write,
     ),
     spec(
-        "customers.record",
-        "File one fact about a customer: details to set, something that happened, or a person there",
-        "fact",
-        Write,
-    ),
-    spec(
         "file.read",
         "A file that is not a note, whole: its base64, size and kind",
         "path",
@@ -164,12 +158,6 @@ pub const COMMANDS: &[CommandSpec] = &[
         "The words in a file (a CSV, a PDF, a text file), in parts",
         "path, from_line?=1, max_chars?=32000",
         Read,
-    ),
-    spec(
-        "file.pdf",
-        "Write a PDF from text with # headings, - lists and | tables; fails if it exists",
-        "path, title?, text",
-        Write,
     ),
     spec(
         "history.list",
@@ -238,21 +226,6 @@ pub const COMMANDS: &[CommandSpec] = &[
         "task",
         Write,
     ),
-    spec("chats.list", "Conversations with the assistant kept on this device", "", Private),
-    spec("chats.save", "Keep a conversation with the assistant", "id, title, updated, body, seen", Private),
-    spec("chats.load", "One kept conversation", "id", Private),
-    spec("chats.delete", "Forget a kept conversation", "id", Private),
-    spec("logs.search", "Find log lines sent by the team's own systems, newest first", "query?, level?, stream?, about?, hours?=24, limit?=40", Private),
-    spec("noticed.list", "What the assistant noticed on its own, newest first", "", Private),
-    spec("noticed.report", "Keep something the assistant noticed", "key, item", Private),
-    spec("noticed.resolve", "Mark something noticed as done or dismissed; learn=true writes the choice into Assistant.md", "id, state, learn?", Private),
-    spec("noticed.remove", "Forget something noticed", "id", Private),
-    spec("noticed.edit", "Change the words of something noticed that still waits", "id, title?, summary?, recommend?, action?, urgency?, metric?", Private),
-    spec("noticed.want", "Say what the assistant should notice from now on; empty text goes back to everything", "text", Private),
-    spec("skills.list", "The skills the assistant can be asked to follow: name, when to use it, and whether it is the workspace's or personal", "", Private),
-    spec("skills.read", "One skill with its steps", "name, place?=workspace|personal", Private),
-    spec("skills.save", "Write a skill, new or changed", "name, when, text, place?=workspace|personal", Private),
-    spec("skills.remove", "Delete a skill", "name, place?=workspace|personal", Private),
     spec("plugins.data.get", "A plugin's stored data", "id", Private),
     spec(
         "plugins.data.set",
@@ -433,14 +406,6 @@ fn dispatch(core: &Core, name: &str, args: Value) -> Result<Value> {
             vault.write_file(&a.path, &bytes)?;
             Ok(json!({ "path": a.path, "size": bytes.len() }))
         }
-        "customers.record" => {
-            let a: FactArgs = parse(name, args)?;
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
-            out(crate::ingest::apply(vault, &a.fact, now)?)
-        }
         "file.read" => {
             let a: PathArgs = parse(name, args)?;
             crate::files::read(vault, &a.path)
@@ -453,16 +418,6 @@ fn dispatch(core: &Core, name: &str, args: Value) -> Result<Value> {
                 a.from_line.unwrap_or(1),
                 a.max_chars.unwrap_or(32_000).clamp(200, 200_000),
             )
-        }
-        "file.pdf" => {
-            let a: FilePdfArgs = parse(name, args)?;
-            let title = a.title.unwrap_or_else(|| {
-                Path::new(&a.path)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default()
-            });
-            crate::files::write_pdf(vault, &a.path, &title, &a.text)
         }
         "history.list" => {
             let a: PathArgs = parse(name, args)?;
@@ -517,89 +472,6 @@ fn dispatch(core: &Core, name: &str, args: Value) -> Result<Value> {
             let (path, number) = crate::tasks::record(vault, &a.task)?;
             Ok(json!({ "path": path, "number": number }))
         }
-        "logs.search" => {
-            let a: LogArgs = parse(name, args)?;
-            let want = crate::things::Wanted {
-                query: &a.query,
-                level: &a.level,
-                stream: &a.stream,
-                about: &a.about,
-                hours: a.hours.unwrap_or(24),
-                limit: a.limit.unwrap_or(40).min(200),
-            };
-            crate::things::search(vault, &want, now_secs())
-        }
-        "noticed.list" => Ok(json!(crate::noticed::list(vault)?)),
-        "noticed.report" => {
-            let a: NoticedArgs = parse(name, args)?;
-            Ok(json!(crate::noticed::report(
-                vault,
-                &a.key,
-                a.item,
-                now_secs()
-            )?))
-        }
-        "noticed.resolve" => {
-            let a: ResolveArgs = parse(name, args)?;
-            let today = crate::ingest::iso(now_secs());
-            Ok(
-                json!({ "learned": crate::noticed::resolve(vault, &a.id, &a.state, a.learn, &today[..10])? }),
-            )
-        }
-        "noticed.remove" => {
-            let a: IdArgs = parse(name, args)?;
-            crate::noticed::remove(vault, &a.id)?;
-            Ok(Value::Null)
-        }
-        "noticed.edit" => {
-            let id = args["id"].as_str().unwrap_or_default().to_string();
-            crate::noticed::edit(vault, &id, &args)?;
-            Ok(Value::Null)
-        }
-        "noticed.want" => {
-            crate::noticed::want(vault, args["text"].as_str().unwrap_or_default())?;
-            Ok(Value::Null)
-        }
-        "skills.list" => Ok(json!(crate::skills::list(vault))),
-        "skills.read" => crate::skills::read(
-            vault,
-            args["name"].as_str().unwrap_or_default(),
-            args["place"].as_str(),
-        ),
-        "skills.save" => {
-            let text = |key: &str| args[key].as_str().unwrap_or_default();
-            crate::skills::save(
-                vault,
-                text("name"),
-                text("when"),
-                text("text"),
-                args["place"].as_str().unwrap_or(crate::skills::WORKSPACE),
-            )?;
-            Ok(Value::Null)
-        }
-        "skills.remove" => {
-            crate::skills::remove(
-                vault,
-                args["name"].as_str().unwrap_or_default(),
-                args["place"].as_str().unwrap_or(crate::skills::WORKSPACE),
-            )?;
-            Ok(Value::Null)
-        }
-        "chats.list" => out(crate::chats::list(vault)?),
-        "chats.save" => {
-            let a: ChatArgs = parse(name, args)?;
-            crate::chats::save(vault, &a.id, &a.title, a.updated, &a.body, a.seen)?;
-            Ok(Value::Null)
-        }
-        "chats.load" => {
-            let a: IdArgs = parse(name, args)?;
-            crate::chats::load(vault, &a.id)
-        }
-        "chats.delete" => {
-            let a: IdArgs = parse(name, args)?;
-            crate::chats::delete(vault, &a.id)?;
-            Ok(Value::Null)
-        }
         "plugins.data.get" => {
             let a: IdArgs = parse(name, args)?;
             plugins::data(vault, &a.id)
@@ -625,22 +497,10 @@ struct FileArgs {
 }
 
 #[derive(Deserialize)]
-struct FactArgs {
-    fact: Value,
-}
-
-#[derive(Deserialize)]
 struct FileTextArgs {
     path: String,
     from_line: Option<usize>,
     max_chars: Option<usize>,
-}
-
-#[derive(Deserialize)]
-struct FilePdfArgs {
-    path: String,
-    title: Option<String>,
-    text: String,
 }
 
 #[derive(Deserialize)]
@@ -652,38 +512,6 @@ struct VersionArgs {
 #[derive(Deserialize)]
 struct IdArgs {
     id: String,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct LogArgs {
-    query: String,
-    level: String,
-    stream: String,
-    about: String,
-    hours: Option<i64>,
-    limit: Option<usize>,
-}
-
-#[derive(Deserialize)]
-struct NoticedArgs {
-    key: String,
-    item: Value,
-}
-
-#[derive(Deserialize)]
-struct ResolveArgs {
-    id: String,
-    state: String,
-    #[serde(default)]
-    learn: bool,
-}
-
-fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 #[derive(Deserialize)]
@@ -712,19 +540,6 @@ struct DataArgs {
 #[derive(Deserialize)]
 struct TaskArgs {
     task: Value,
-}
-
-#[derive(Deserialize)]
-struct ChatArgs {
-    id: String,
-    #[serde(default)]
-    title: String,
-    #[serde(default)]
-    updated: i64,
-    #[serde(default)]
-    body: Value,
-    #[serde(default)]
-    seen: Option<i64>,
 }
 
 fn parse<T: DeserializeOwned>(command: &str, args: Value) -> Result<T> {
