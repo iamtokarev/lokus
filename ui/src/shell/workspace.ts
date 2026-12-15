@@ -796,7 +796,7 @@ async function rename(from: string, to: string, root?: string, only?: string): P
   } catch (e) {
     // The core's own words for a place it will not write to are not the user's.
     if (e instanceof Error && e.message.startsWith("path is outside the vault")) {
-      notify(`“${to.slice(to.lastIndexOf("/") + 1).replace(/\.md$/i, "")}” cannot go there: that place is outside this vault or kept for Lokus's own files.`);
+      notify(`“${to.slice(to.lastIndexOf("/") + 1).replace(/\.md$/i, "")}” cannot go there: that place is outside this vault or kept for the app's own files.`);
     } else if (only && e instanceof CoreError && e.code === "conflict") {
       notify("Not undone: the file is no longer the one that was moved. Nothing was changed.");
     } else report(e);

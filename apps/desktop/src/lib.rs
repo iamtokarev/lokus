@@ -166,7 +166,7 @@ fn vault_open(app: AppHandle, path: String, root: Option<String>) -> Result<Valu
     open_vault(&app, &path, root.as_deref())
 }
 
-/// The folder notes are kept in when someone does not want to choose one: Documents, Lokus.
+/// The folder notes are kept in when someone does not want to choose one: Documents, Folio.
 /// With `open` it is made if need be and opened; without, only its place is told. A `name`
 /// asks for a folder of that name in Documents instead, for another workspace.
 #[tauri::command(async)]
@@ -183,7 +183,7 @@ fn vault_default(app: AppHandle, open: bool, name: Option<String>) -> Result<Val
         .document_dir()
         .or_else(|_| app.path().home_dir())
         .map_err(|e| json!({ "code": "io", "message": format!("Could not find your Documents folder: {e}") }))?
-        .join(if named.is_empty() { "Lokus" } else { named });
+        .join(if named.is_empty() { "Folio" } else { named });
     if !open {
         let root = folder.canonicalize().unwrap_or(folder);
         return Ok(json!({ "root": root }));
@@ -296,5 +296,5 @@ pub fn run() {
 
     builder
         .run(tauri::generate_context!())
-        .expect("failed to start Lokus");
+        .expect("failed to start Folio");
 }

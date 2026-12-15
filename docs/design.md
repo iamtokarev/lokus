@@ -1,4 +1,4 @@
-# Lokus design
+# Folio design
 
 One living document. It describes the system as it is designed today and is edited in place;
 there are no amendments. Why a choice was made, and who made it, is in
@@ -13,6 +13,10 @@ A notes app for one person, on one computer, that feels like Obsidian and Notion
 markdown files on your disk, a fast live-preview editor, tasks, and plugins to make it your own.
 Local only: there is no account, no server and no sync, and nothing leaves the computer. Light
 and quick, without giving up features or UX to get there.
+
+Folio is a fork of Lokus. The app is called Folio everywhere a person sees a name; the code keeps
+Lokus's internal names (`lokus-core`, `lokus-cli` and its `lokus` binary, the `.lokus` folder,
+the `lokus` object plugins get, `lokus-plugin://`), so a folder and its plugins work in both.
 
 This is a ground-up rewrite. The previous app is kept at tag `v1-legacy` for reference only;
 none of its code is carried over.
@@ -328,7 +332,7 @@ a task, and reading Lokus 1's `.kanban` files.
 
 - **Setup** (`ui/src/features/onboarding/`): shown once, in the first window. One question a
   screen: how the app should look (spacing and detail), and, when no folder is open, which
-  folder to keep notes in (Documents/Lokus by default). The last screen makes and opens the
+  folder to keep notes in (Documents/Folio by default). The last screen makes and opens the
   folder in front of them. `Lokus: run the setup again` replays it.
 - **Start page**: what shows when nothing is open: New note, Today's note, Tasks and Search,
   then the folder's notes (or the example notes when it has none).

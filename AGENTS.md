@@ -1,6 +1,6 @@
 # Working in this repo
 
-Lokus is a local-first markdown notes app for one person, on one computer. This branch is a ground-up rewrite; the old
+Folio (a fork of Lokus, whose internal names it keeps) is a local-first markdown notes app for one person, on one computer. This branch is a ground-up rewrite; the old
 app is at tag `v1-legacy` and is reference only. Do not copy code from it.
 
 Read first: [`MAP.md`](./MAP.md) (where a change goes), [`docs/design.md`](./docs/design.md) (how

@@ -94,12 +94,12 @@ if (installed) {
 }
 
 try {
-  const app = start('lokus-desktop', [])
+  const app = start('folio', [])
   await until(() => {
     if (app.exitCode !== null) throw new Error('gone')
     return lokus('app.state')
   }, 120).catch(() => {
-    throw new Error(app.exitCode === null ? 'Lokus did not open its dev channel within two minutes' : `Lokus exited with ${app.exitCode} before it was ready`)
+    throw new Error(app.exitCode === null ? 'Folio did not open its dev channel within two minutes' : `Folio exited with ${app.exitCode} before it was ready`)
   })
   await sleep(3000)
   picture('1-started')
@@ -129,5 +129,5 @@ try {
 } finally {
   for (const child of running) child.kill()
 }
-console.log(failed ? `${failed} failed; logs and pictures are in desktop-smoke/` : `Lokus runs on ${process.platform}: every check passed.`)
+console.log(failed ? `${failed} failed; logs and pictures are in desktop-smoke/` : `Folio runs on ${process.platform}: every check passed.`)
 process.exit(failed ? 1 : 0)

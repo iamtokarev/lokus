@@ -73,7 +73,7 @@ function Building({ answers, onOpen }: { answers: Answers; onOpen(): void }) {
   const ready = at >= list.length;
   return (
     <section className="ob-ask building">
-      <h1>{ready ? <Said key="ready" text="You’re all set." /> : <Said text="Setting up your Lokus" />}</h1>
+      <h1>{ready ? <Said key="ready" text="You’re all set." /> : <Said text="Setting up Folio" />}</h1>
       <ul className="ob-jobs">
         {list.map((job, i) => (
           <li key={job.id} className={i < at ? "done" : i === at ? (failed ? "failed" : "doing") : ""} style={nth(i)}>
@@ -82,10 +82,10 @@ function Building({ answers, onOpen }: { answers: Answers; onOpen(): void }) {
           </li>
         ))}
       </ul>
-      {failed && <p className="ob-problem">That step did not work: {failed}. You can open Lokus anyway and nothing is lost.</p>}
+      {failed && <p className="ob-problem">That step did not work: {failed}. You can open Folio anyway and nothing is lost.</p>}
       {(ready || failed) && (
         <button className="primary ob-go" autoFocus onClick={onOpen}>
-          Open Lokus
+          Open Folio
         </button>
       )}
     </section>
@@ -155,7 +155,7 @@ export default function Onboarding() {
           <Said text="Hi there." />
         </h1>
         <p className="ob-line" style={nth(5)}>
-          This is Lokus.
+          This is Folio.
         </p>
         <p className="ob-line" style={nth(9)}>
           Your notes and tasks as plain markdown files on your own computer.
@@ -211,9 +211,9 @@ export default function Onboarding() {
         <h1>
           <Said text="Where should your notes live?" />
         </h1>
-        <p className="ob-sub">They are ordinary files on your computer. You can open them in any editor, with or without Lokus.</p>
+        <p className="ob-sub">They are ordinary files on your computer. You can open them in any editor, with or without Folio.</p>
         <div className="ob-list">
-          <Choice option={{ id: "default", label: "In Documents, in a folder called Lokus", hint: "Recommended. We make it for you.", icon: "folder" }} index={0} on={!answers.folder} onPick={() => set({ folder: "" })} />
+          <Choice option={{ id: "default", label: "In Documents, in a folder called Folio", hint: "Recommended. We make it for you.", icon: "folder" }} index={0} on={!answers.folder} onPick={() => set({ folder: "" })} />
           <Choice
             option={{ id: "pick", label: answers.folder ? answers.folder.split("/").slice(-2).join(" / ") : "Somewhere else", hint: answers.folder ? "Chosen. Click to change." : "Choose a folder you already have", icon: "open" }}
             index={1}

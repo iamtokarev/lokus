@@ -159,7 +159,7 @@ function Appearance() {
       <Row label="Detail" hint={DETAIL_HINT[detail]}>
         <Choice value={detail} options={DETAILS} onChange={(v) => setPreference("detail", v)} />
       </Row>
-      <Row label="When Lokus opens, show" hint="The sidebar can always be opened and closed by hand.">
+      <Row label="When Folio opens, show" hint="The sidebar can always be opened and closed by hand.">
         <Choice
           value={layout}
           options={LAYOUTS}

@@ -167,7 +167,7 @@ export function registerAllCommands(): void {
       },
     },
     { id: "window.new", title: "New window", keys: "Mod-Shift-n", run: () => newWindow().catch((e) => notify(e instanceof Error ? e.message : String(e))) },
-    { id: "onboarding.open", title: "Lokus: run the setup again", run: () => void import("../features/onboarding/onboarding").then((o) => o.onboarding.set({ open: true })) },
+    { id: "onboarding.open", title: "Folio: run the setup again", run: () => void import("../features/onboarding/onboarding").then((o) => o.onboarding.set({ open: true })) },
     {
       id: "vault.examples",
       title: "Add example notes to this vault",
