@@ -25,6 +25,7 @@
     { "id": "ui.onboarding", "description": "Onboarding: the first-run setup and the start page shown when nothing is open.", "paths": ["ui/src/features/onboarding/"] },
     { "id": "ui.files", "description": "Files that are not notes: the viewer for pictures, PDFs and CSVs.", "paths": ["ui/src/features/files/"] },
     { "id": "ui.tasks", "description": "Tasks: the board and list of work, and a task's own page.", "paths": ["ui/src/features/tasks/"] },
-    { "id": "checks", "description": "Scripts that enforce the hard rules.", "paths": ["checks/"] }
+    { "id": "checks", "description": "Scripts that enforce the hard rules.", "paths": ["checks/"] },
+    { "id": "scripts", "description": "Helper scripts for people using the app: build and install it on this computer.", "paths": ["scripts/"] }
   ]
 }

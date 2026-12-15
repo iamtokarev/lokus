@@ -31,6 +31,7 @@
 | Files that are not notes: the viewer for pictures, PDFs and CSVs. | `ui/src/features/files/` | `ui.files` |
 | Tasks: the board and list of work, and a task's own page. | `ui/src/features/tasks/` | `ui.tasks` |
 | Scripts that enforce the hard rules. | `checks/` | `checks` |
+| Helper scripts for people using the app: build and install it on this computer. | `scripts/` | `scripts` |
 
 Every source file starts with its part marker: `//! @part-of <part>` in Rust,
 `/** @part-of <part> */` in TypeScript and JavaScript. The longest matching path wins.

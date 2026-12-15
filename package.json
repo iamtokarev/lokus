@@ -15,7 +15,8 @@
     "build:ui": "npm run build -w ui",
     "typecheck": "npm run typecheck -w ui",
     "checks": "node checks/run.mjs",
-    "lokus": "cargo run -q -p lokus-cli --"
+    "lokus": "cargo run -q -p lokus-cli --",
+    "install-app": "node scripts/install-app.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.10.0"

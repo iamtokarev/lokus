@@ -48,19 +48,31 @@ it.
    - Mac: `xcode-select --install`
    - Windows: Visual Studio Build Tools with "Desktop development with C++"
    - Linux (Debian/Ubuntu): `sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`
-2. **Build.**
+2. **Build and install** with one command:
    ```sh
    git clone https://github.com/iamtokarev/lokus folio && cd folio
-   npm install
-   npm run build
+   npm run install-app
    ```
-3. **Install** from `target/release/bundle/`:
-   - Mac: drag `macos/Folio.app` into Applications.
-   - Windows: run `nsis/Folio_0.1.0_x64-setup.exe`.
-   - Linux: `sudo apt install ./deb/Folio_0.1.0_amd64.deb`, or run the `.AppImage`.
+   On a Mac this builds Folio, quits it if it is open, puts it in `/Applications` and opens it
+   (add `-- --to ~/Applications` to put it elsewhere, or `-- --no-open` to leave it closed). On Linux it
+   builds the `.deb` and prints the `sudo apt install` line to run. The first build takes 5–15
+   minutes; later ones are quicker.
 
-**Updating:** `git pull && npm install && npm run build`, then install again the same way. Your
-notes are never touched by installing, updating or removing the app.
+   By hand, or on Windows: `npm install && npm run build`, then install from
+   `target/release/bundle/`: drag `macos/Folio.app` into Applications, run
+   `nsis/Folio_0.1.0_x64-setup.exe`, or `sudo apt install ./deb/Folio_0.1.0_amd64.deb`.
+
+**Updating** to the newest version on GitHub:
+
+```sh
+cd folio
+git pull
+npm run install-app
+```
+
+Settings, notes and the open folder carry over: they live outside the app, and the new build has
+the same identity as the old one. The app does not check for updates itself; a new version is
+whatever is newest on `main`.
 
 **Using it with Lokus on the same computer:** the two keep separate settings. They can open the
 same notes folder, but not at the same time, since both keep their index, history and trash in
