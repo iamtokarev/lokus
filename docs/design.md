@@ -54,6 +54,11 @@ parts.json        which part owns which folder; MAP.md is generated from it
 The vault is plain markdown. Page cover, icon and properties live in YAML frontmatter, so a note
 is still a normal file in any other editor. App state lives in `.lokus/` inside the vault.
 
+Everything in the folder is shown, dot-folders and dot-files too (`.notes/`, `.obsidian/`,
+`.gitignore`): in the sidebar, search, links, tags and the watcher. Left out are only `.lokus/`
+(Lokus's own state), `.git/` (git's internals), `.DS_Store` and a save's half-written temp file
+(`vault::is_not_shown`, one place).
+
 ## 5. Commands, and how we test
 
 Every feature is a named command with JSON in and JSON out: `note.create`, `vault.tree`,

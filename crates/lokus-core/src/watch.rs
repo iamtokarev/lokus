@@ -8,7 +8,7 @@ use std::time::Duration;
 use notify::{RecursiveMode, Watcher};
 
 use crate::error::{CoreError, Result};
-use crate::vault::{is_temp_file, Vault, META_DIR};
+use crate::vault::{is_not_shown, is_temp_file, Vault};
 
 /// Changes are collected for this long so a burst arrives as one batch.
 const QUIET: Duration = Duration::from_millis(150);
@@ -48,10 +48,7 @@ pub fn watch(
                     let Some(rel) = vault.relative(&path) else {
                         continue;
                     };
-                    if rel
-                        .split('/')
-                        .any(|part| part == META_DIR || part.starts_with('.'))
-                    {
+                    if rel.split('/').any(is_not_shown) {
                         continue;
                     }
                     batch.insert(rel);

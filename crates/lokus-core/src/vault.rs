@@ -17,6 +17,17 @@ use crate::error::{CoreError, Result};
 pub const META_DIR: &str = ".lokus";
 const TMP_MARKER: &str = ".lokus-tmp-";
 
+/// Names the sidebar, search, the index and the watcher pass over: Lokus's own state, git's
+/// internals and the Finder's folder settings. Every other name is shown, dot-folders such as
+/// `.obsidian` or `.notes` included.
+const NOT_SHOWN: [&str; 3] = [META_DIR, ".git", ".DS_Store"];
+
+/// Whether a file or folder of this name is left out of the vault as Lokus shows it. A save's
+/// half-written temp file is left out too.
+pub fn is_not_shown(name: &str) -> bool {
+    NOT_SHOWN.contains(&name) || name.contains(TMP_MARKER)
+}
+
 #[derive(Debug, Clone)]
 pub struct Vault {
     root: PathBuf,
@@ -256,7 +267,7 @@ impl Vault {
         for item in fs::read_dir(dir)? {
             let item = item?;
             let name = item.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
+            if is_not_shown(&name) {
                 continue;
             }
             let path = item.path();
@@ -686,6 +697,29 @@ fn keep_made(file: &fs::File, made: SystemTime) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dot_folders_are_shown_but_not_lokus_state_git_or_a_half_written_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for folder in [".notes/deep", ".git/objects", ".lokus/history"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        fs::write(root.join(".notes/deep/Secret.md"), "hidden folder\n").unwrap();
+        fs::write(root.join(".git/HEAD"), "ref\n").unwrap();
+        fs::write(root.join(".lokus/history/x.md"), "old\n").unwrap();
+        fs::write(root.join(".DS_Store"), "x").unwrap();
+        fs::write(root.join(".gitignore"), "target\n").unwrap();
+        fs::write(root.join(format!(".A.md{TMP_MARKER}1-2")), "half").unwrap();
+        let vault = Vault::open(root).unwrap();
+        assert_eq!(vault.notes().unwrap(), [".notes/deep/Secret.md"]);
+        let top: Vec<_> = vault.tree().unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(top, [".notes", ".gitignore"]);
+        assert_eq!(
+            vault.read(".notes/deep/Secret.md").unwrap().text,
+            "hidden folder\n"
+        );
+    }
 
     #[test]
     fn everyone_who_asks_a_new_folder_for_its_id_at_once_gets_the_same_one() {
