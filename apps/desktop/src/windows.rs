@@ -23,7 +23,7 @@ pub fn focused(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 pub fn open(app: &AppHandle) -> Result<String, Value> {
     let label = format!("w-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
-        .title("Lokus")
+        .title("Folio")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
         .disable_drag_drop_handler();

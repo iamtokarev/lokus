@@ -5,13 +5,13 @@ requests against the old app (`v1-legacy`) are no longer merged.
 
 1. Read [`MAP.md`](./MAP.md) to find where your change goes and [`AGENTS.md`](./AGENTS.md) for
    the rules. There are four hard ones; CI tells you if you break one.
-2. Set up: `pnpm install`, then `pnpm dev` for the app or
+2. Set up: `npm install`, then `npm run dev` for the app or
    `cargo run -p lokus-cli -- commands.list` for the engine.
 3. Before opening a pull request, run:
 
    ```sh
    cargo fmt --all && cargo clippy --workspace && cargo test --workspace
-   pnpm -C ui typecheck
+   npm run typecheck
    node checks/run.mjs
    ```
 

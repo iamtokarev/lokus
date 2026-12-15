@@ -1,6 +1,6 @@
 # Working in this repo
 
-Lokus is a local-first markdown notes app for one person, on one computer. This branch is a ground-up rewrite; the old
+Folio (a fork of Lokus, whose internal names it keeps) is a local-first markdown notes app for one person, on one computer. This branch is a ground-up rewrite; the old
 app is at tag `v1-legacy` and is reference only. Do not copy code from it.
 
 Read first: [`MAP.md`](./MAP.md) (where a change goes), [`docs/design.md`](./docs/design.md) (how
@@ -54,7 +54,7 @@ Every agent working here follows these. They are the owner's.
 tests.
 
 - Run the command for real: `cargo run -p lokus-cli -- <command> --vault <dir> '<json>'`.
-- Run the real app (`pnpm dev`) for anything a user sees, and **look at the real thing**:
+- Run the real app (`npm run dev`) for anything a user sees, and **look at the real thing**:
   `lokus app window.snapshot path=...` pictures the real window. The first real-window pictures
   found two bugs that headless screenshots had missed.
 - **Say what was not verified, and why.** A stand-in is not the real service.

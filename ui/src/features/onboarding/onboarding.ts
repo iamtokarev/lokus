@@ -12,7 +12,7 @@ import { app, applyLayout, refreshTree, setVault } from "../../shell/workspace";
 export interface Answers {
   /** How they like their screen: calm, balanced or dense. */
   look: string;
-  /** Where notes will live when no folder is open yet; empty means Documents, Lokus. */
+  /** Where notes will live when no folder is open yet; empty means Documents, Folio. */
   folder: string;
 }
 

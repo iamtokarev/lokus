@@ -126,7 +126,7 @@ fn run_in_app(p: &Parsed) -> Result<Value, Value> {
     let path = std::env::var("LOKUS_DEV_SOCK")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir().join("lokus-dev.sock"));
-    let io = |e: std::io::Error| json!({ "code": "app_unreachable", "message": format!("{} ({e}); is `pnpm dev` running?", path.display()) });
+    let io = |e: std::io::Error| json!({ "code": "app_unreachable", "message": format!("{} ({e}); is `npm run dev` running?", path.display()) });
     let mut stream = UnixStream::connect(&path).map_err(io)?;
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(20)))
@@ -152,7 +152,7 @@ fn run_in_app(p: &Parsed) -> Result<Value, Value> {
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(47615);
-    let io = |e: std::io::Error| json!({ "code": "app_unreachable", "message": format!("port {port} ({e}); is `pnpm dev` running?") });
+    let io = |e: std::io::Error| json!({ "code": "app_unreachable", "message": format!("port {port} ({e}); is `npm run dev` running?") });
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).map_err(io)?;
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(20)))

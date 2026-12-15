@@ -2,8 +2,8 @@
 # Flow: plugins in the real app. Installs the example plugin and a hostile
 # fixture, runs both, and shows what the sandbox allowed.
 # Needs a desktop session. Start first, from the repo root:
-#   pnpm dev:ui &
-#   LOKUS_DEV_SOCK=/tmp/lk-a.sock target/debug/lokus-desktop &
+#   npm run dev:ui &
+#   LOKUS_DEV_SOCK=/tmp/lk-a.sock target/debug/folio &   (built by: VITE_LOKUS_DEV_CHANNEL=1 npx tauri build --debug --no-bundle)
 # Usage: checks/flows/plugins.sh
 set -u; V=$(mktemp -d); printf '# Hello\n\none two three four five\n' > $V/Note.md
 A() { LOKUS_DEV_SOCK=/tmp/lk-a.sock target/debug/lokus app "$@"; }

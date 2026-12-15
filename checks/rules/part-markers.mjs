@@ -1,7 +1,7 @@
 /** @part-of checks */
 import { walk, read, loadParts, partFor } from '../lib.mjs'
 
-const roots = ['crates', 'apps/desktop/src', 'ui/src', 'checks']
+const roots = ['crates', 'apps/desktop/src', 'ui/src', 'checks', 'scripts']
 const rustMarker = /^\/\/! @part-of (\S+)\s*$/
 const scriptMarker = /^\/\*\* @part-of (\S+) \*\/\s*$/
 

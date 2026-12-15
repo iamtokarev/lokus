@@ -193,11 +193,11 @@ export async function newWindow(): Promise<void> {
 /** Whether this is the first window, the one the app opened with. */
 export const isMainWindow = () => getCurrentWindow().label === "main";
 
-/** Where notes go when someone does not pick a folder: Documents, Lokus; with a `name`, a folder of that name in Documents. */
+/** Where notes go when someone does not pick a folder: Documents, Folio; with a `name`, a folder of that name in Documents. */
 export async function defaultVault(open: boolean, name?: string): Promise<VaultInfo> {
   try {
     const found = await invoke<{ root: string; name?: string }>("vault_default", { open, name: name ?? null });
-    return { name: found.name ?? name ?? "Lokus", root: found.root };
+    return { name: found.name ?? name ?? "Folio", root: found.root };
   } catch (raw) {
     throw toCoreError(raw);
   }

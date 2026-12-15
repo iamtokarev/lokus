@@ -242,13 +242,13 @@ pub fn build(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         builder.build(app)
     };
     let settings = native(&SETTINGS)?;
-    let quit = MenuItemBuilder::with_id("quit", "Quit Lokus")
+    let quit = MenuItemBuilder::with_id("quit", "Quit Folio")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
     let mut menu = MenuBuilder::new(app);
     #[cfg(target_os = "macos")]
     {
-        let app_menu = SubmenuBuilder::new(app, "Lokus")
+        let app_menu = SubmenuBuilder::new(app, "Folio")
             .about(None)
             .separator()
             .item(&settings)

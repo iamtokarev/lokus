@@ -96,7 +96,7 @@ export function FileView({ path }: { path: string }) {
         {kind === "pdf" && <iframe src={url} title={fileName(path)} />}
         {kind === "table" && <Table path={path} />}
         {kind === "text" && <Text path={path} />}
-        {kind === "other" && <p className="file-note">Lokus cannot show this kind of file. It is in your workspace folder and opens in its own app.</p>}
+        {kind === "other" && <p className="file-note">Folio cannot show this kind of file. It is in your workspace folder and opens in its own app.</p>}
       </div>
     </div>
   );

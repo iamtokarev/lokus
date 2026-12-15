@@ -3,7 +3,7 @@ icon: "👋"
 cover: dawn
 ---
 
-Lokus keeps your notes as **plain Markdown files** in this folder. Nothing is locked in: open them with any other app, any time.
+Folio keeps your notes as **plain Markdown files** in this folder. Nothing is locked in: open them with any other app, any time.
 
 ## Try these
 

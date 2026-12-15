@@ -412,7 +412,7 @@ function Welcome() {
   const notice = useStore(app, (s) => s.notice);
   return (
     <div className="welcome" data-tauri-drag-region>
-      <h1>Lokus</h1>
+      <h1>Folio</h1>
       <p>Your notes are plain Markdown files in a folder you choose.</p>
       <button className="primary" onClick={() => void chooseVault()}>
         Open a folder
