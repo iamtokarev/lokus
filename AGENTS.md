@@ -54,7 +54,7 @@ Every agent working here follows these. They are the owner's.
 tests.
 
 - Run the command for real: `cargo run -p lokus-cli -- <command> --vault <dir> '<json>'`.
-- Run the real app (`pnpm dev`) for anything a user sees, and **look at the real thing**:
+- Run the real app (`npm run dev`) for anything a user sees, and **look at the real thing**:
   `lokus app window.snapshot path=...` pictures the real window. The first real-window pictures
   found two bugs that headless screenshots had missed.
 - **Say what was not verified, and why.** A stand-in is not the real service.

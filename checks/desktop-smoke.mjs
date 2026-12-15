@@ -3,7 +3,7 @@
 // computer this runs on (Windows, Linux or a Mac): open a folder, write a note, find it again.
 // Pictures and logs are kept in desktop-smoke/. Every check runs even after one fails, so one run says everything.
 //
-//   VITE_LOKUS_DEV_CHANNEL=1 pnpm tauri build --debug --no-bundle
+//   VITE_LOKUS_DEV_CHANNEL=1 npx tauri build --debug --no-bundle
 //   cargo build -p lokus-cli
 //   node checks/desktop-smoke.mjs
 //

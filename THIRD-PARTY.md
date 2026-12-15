@@ -4,7 +4,7 @@ Folio is a modified version of [Lokus](https://github.com/lokus-ai/lokus), copyr
 Patel, used under the Fair Core License (`FCL-1.0-MIT`, in [`LICENSE`](./LICENSE)).
 
 Both are built on open-source work. The full list, with each licence, comes from the lock files:
-`cargo tree` for the Rust side and `pnpm licenses list` for the interface. The parts that are
+`cargo tree` for the Rust side and `npm ls --all` for the interface (each package names its licence). The parts that are
 shipped inside the app as files, rather than compiled in, are these:
 
 | What | Whose | Terms |

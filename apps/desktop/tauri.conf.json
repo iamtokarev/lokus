@@ -6,12 +6,12 @@
   "mainBinaryName": "folio",
   "build": {
     "beforeDevCommand": {
-      "script": "pnpm dev:ui",
+      "script": "npm run dev:ui",
       "cwd": "../.."
     },
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": {
-      "script": "pnpm build:ui",
+      "script": "npm run build:ui",
       "cwd": "../.."
     },
     "frontendDist": "../../ui/dist"

@@ -43,23 +43,23 @@ Folio is built on your own computer, then installed from what the build makes. I
 name and identity (`io.github.iamtokarev.folio`), so it installs beside Lokus without touching
 it.
 
-1. **Get the tools (once).** Rust (stable, from [rustup.rs](https://rustup.rs)), Node 22 or newer,
-   then run `corepack enable`. Plus:
+1. **Get the tools (once).** Rust (stable, from [rustup.rs](https://rustup.rs)) and Node 22 or
+   newer (it comes with npm). Plus:
    - Mac: `xcode-select --install`
    - Windows: Visual Studio Build Tools with "Desktop development with C++"
    - Linux (Debian/Ubuntu): `sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`
 2. **Build.**
    ```sh
    git clone https://github.com/iamtokarev/lokus folio && cd folio
-   pnpm install
-   pnpm build
+   npm install
+   npm run build
    ```
 3. **Install** from `target/release/bundle/`:
    - Mac: drag `macos/Folio.app` into Applications.
    - Windows: run `nsis/Folio_0.1.0_x64-setup.exe`.
    - Linux: `sudo apt install ./deb/Folio_0.1.0_amd64.deb`, or run the `.AppImage`.
 
-**Updating:** `git pull && pnpm install && pnpm build`, then install again the same way. Your
+**Updating:** `git pull && npm install && npm run build`, then install again the same way. Your
 notes are never touched by installing, updating or removing the app.
 
 **Using it with Lokus on the same computer:** the two keep separate settings. They can open the
@@ -69,7 +69,7 @@ that folder's `.lokus/`.
 ## Develop
 
 ```sh
-pnpm dev                     # the app, reloading as you edit
+npm run dev                  # the app, reloading as you edit
 cargo test --workspace       # the tests
 node checks/run.mjs          # the project's hard rules
 cargo run -p lokus-cli -- commands.list
